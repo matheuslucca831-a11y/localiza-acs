@@ -2,10 +2,11 @@
 
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo } from 'react';
-import { Circle, CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import { Circle, CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import { iconeUnidade } from './marcadores';
 import type { LatLngTuple } from 'leaflet';
 import { tempoRelativo } from '@/lib/formato';
-import { CORES, situacao, type Config, type Ponto, type Tablet } from '@/lib/tablets';
+import { CORES, situacao, type Config, type Ponto, type Tablet, type Unidade } from '@/lib/tablets';
 
 const SAO_SEBASTIAO: LatLngTuple = [-23.76, -45.41];
 
@@ -15,6 +16,8 @@ type Props = {
   agora: number;
   selecionado: Tablet | null;
   trajeto: Ponto[];
+  unidades: Unidade[];
+  mostrarUnidades: boolean;
   onSelecionar: (id: string) => void;
 };
 
@@ -35,9 +38,12 @@ function trechos(pontos: Ponto[]) {
   return lista;
 }
 
-export default function Mapa({ tablets, padrao, agora, selecionado, trajeto, onSelecionar }: Props) {
+export default function Mapa({ tablets, padrao, agora, selecionado, trajeto, unidades, mostrarUnidades, onSelecionar }: Props) {
   const comPosicao = tablets.filter((t) => t.ultima_lat !== null && t.ultima_lng !== null);
   const partes = useMemo(() => trechos(trajeto), [trajeto]);
+  const unidadeDoSelecionado = selecionado?.unidade_id ? unidades.find((u) => u.id === selecionado.unidade_id) : undefined;
+  const comPosicaoUnidades = unidades.filter((u) => u.ativa && u.lat != null && u.lng != null
+    && (mostrarUnidades || u.id === unidadeDoSelecionado?.id));
 
   return (
     <MapContainer center={SAO_SEBASTIAO} zoom={11} className="size-full" preferCanvas>
@@ -46,6 +52,25 @@ export default function Mapa({ tablets, padrao, agora, selecionado, trajeto, onS
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         maxZoom={19}
       />
+
+      {comPosicaoUnidades.map((u) => {
+        const destaque = u.id === unidadeDoSelecionado?.id;
+        return (
+          <Marker key={u.id} position={[u.lat!, u.lng!]} icon={iconeUnidade(destaque, !u.posicao_conferida)} zIndexOffset={destaque ? 500 : -500}>
+            <Tooltip direction="top" offset={[0, -10]} permanent={destaque}>
+              <b>{u.nome}</b>
+              {u.telefone && <><br />{u.telefone}</>}
+              {u.endereco && <><br /><span style={{ color: '#64748b' }}>{u.endereco}</span></>}
+              {!u.posicao_conferida && <><br /><span style={{ color: '#b7791f' }}>Posição aproximada</span></>}
+            </Tooltip>
+          </Marker>
+        );
+      })}
+
+      {unidadeDoSelecionado?.lat != null && unidadeDoSelecionado.lng != null && selecionado?.ultima_lat != null && selecionado.ultima_lng != null && (
+        <Polyline positions={[[unidadeDoSelecionado.lat, unidadeDoSelecionado.lng], [selecionado.ultima_lat, selecionado.ultima_lng]]}
+          pathOptions={{ color: '#334155', weight: 1.5, opacity: 0.6, dashArray: '2 6' }} />
+      )}
 
       {partes.map((p, i) => (
         <Polyline key={i} positions={p.posicoes}

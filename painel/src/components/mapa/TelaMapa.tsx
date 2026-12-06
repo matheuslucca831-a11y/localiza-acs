@@ -2,10 +2,12 @@
 
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Battery, BatteryCharging, ShieldCheck } from 'lucide-react';
+import { Battery, BatteryCharging, Hospital, ShieldCheck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { mensagemErro, normalizar, tempoRelativo } from '@/lib/formato';
-import { COLUNAS_TABLET, inicioDeHoje, situacao, type ChaveSituacao, type Config, type Ponto, type Tablet } from '@/lib/tablets';
+import {
+  COLUNAS_TABLET, COLUNAS_UNIDADE, inicioDeHoje, situacao, type ChaveSituacao, type Config, type Ponto, type Tablet, type Unidade,
+} from '@/lib/tablets';
 import { Aviso, CampoBusca } from '@/components/ui';
 import PainelTablet from './PainelTablet';
 
@@ -29,6 +31,8 @@ export default function TelaMapa() {
   const [trajeto, setTrajeto] = useState<Ponto[] | null>(null);
   const [carregandoTrajeto, setCarregandoTrajeto] = useState(false);
   const [agora, setAgora] = useState(() => Date.now());
+  const [unidades, setUnidades] = useState<Unidade[]>([]);
+  const [mostrarUnidades, setMostrarUnidades] = useState(true);
 
   // relógio para "há X min" e online/offline
   useEffect(() => {
@@ -45,6 +49,8 @@ export default function TelaMapa() {
       });
     supabase.from('config').select('hora_inicio, hora_fim, dias, intervalo_seg, fuso').eq('id', 1).maybeSingle()
       .then(({ data }) => setPadrao((data as Config) ?? null));
+    supabase.from('unidades').select(COLUNAS_UNIDADE).eq('ativa', true).order('nome')
+      .then(({ data }) => setUnidades((data as Unidade[]) ?? []));
 
     const canal = supabase.channel('mapa-tablets')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tablets' }, (p) => {
@@ -116,7 +122,17 @@ export default function TelaMapa() {
       {/* Mapa: em cima no celular, à direita no computador */}
       <section className="mapa-caixa h-[45dvh] overflow-hidden border-b border-linha bg-white lg:order-2 lg:h-auto lg:rounded-2xl lg:border lg:shadow-[var(--shadow-subtle)]"
         aria-label="Mapa dos tablets">
-        <Mapa tablets={tablets ?? []} padrao={padrao} agora={agora} selecionado={selecionado} trajeto={trajeto ?? []} onSelecionar={(id) => selecionar(id)} />
+        <div className="relative size-full">
+          <Mapa tablets={tablets ?? []} padrao={padrao} agora={agora} selecionado={selecionado} trajeto={trajeto ?? []}
+            unidades={unidades} mostrarUnidades={mostrarUnidades} onSelecionar={(id) => selecionar(id)} />
+          {unidades.length > 0 && (
+            <button type="button" onClick={() => setMostrarUnidades((v) => !v)} aria-pressed={mostrarUnidades}
+              className={`absolute right-3 top-3 z-[1000] inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold shadow-md ${
+                mostrarUnidades ? 'border-electric-cobalt bg-electric-cobalt text-white' : 'border-linha bg-white text-mid-graphite'}`}>
+              <Hospital className="size-4" aria-hidden /> Unidades
+            </button>
+          )}
+        </div>
       </section>
 
       <aside className="min-h-0 p-4 lg:order-1 lg:p-0">
@@ -124,6 +140,7 @@ export default function TelaMapa() {
           {erro && <div className="p-3"><Aviso>{erro}</Aviso></div>}
           {selecionado ? (
             <PainelTablet tablet={selecionado} padrao={padrao} agora={agora} onVoltar={() => selecionar(null)}
+              unidade={unidades.find((u) => u.id === selecionado.unidade_id) ?? null}
               trajeto={trajeto} carregandoTrajeto={carregandoTrajeto} onVerTrajeto={verTrajeto} onEsconderTrajeto={() => setTrajeto(null)} />
           ) : (
             <>

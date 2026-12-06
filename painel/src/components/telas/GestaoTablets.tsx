@@ -5,7 +5,8 @@ import { KeyRound, Pencil, Plus, Power, ShieldCheck, Tablet as IconeTablet } fro
 import { createClient } from '@/lib/supabase/client';
 import { dataHoraBR, mensagemErro, normalizar } from '@/lib/formato';
 import {
-  COLUNAS_TABLET, configDoTablet, descreverExpediente, gerarCodigo, temExpedienteProprio, type Config, type Tablet,
+  COLUNAS_TABLET, COLUNAS_UNIDADE, configDoTablet, descreverExpediente, gerarCodigo, temExpedienteProprio, type Config, type Tablet,
+  type Unidade,
 } from '@/lib/tablets';
 import Escolha from '@/components/Escolha';
 import Janela from '@/components/Janela';
@@ -16,7 +17,7 @@ import { Aviso, Botao, Cabecalho, Campo, CampoBusca, Selo, TabelaWrap, inputCls,
 const VALIDADE_CODIGO_H = 48;
 
 type Expediente = { proprio: boolean; inicio: string; fim: string; dias: number[] };
-type Formulario = { id: string | null; nome: string; unidade: string; microarea: string; patrimonio: string; exp: Expediente };
+type Formulario = { id: string | null; nome: string; unidadeId: string; microarea: string; patrimonio: string; exp: Expediente };
 
 function expedienteDe(t: Tablet | null, padrao: Config | null): Expediente {
   if (t && temExpedienteProprio(t)) return { proprio: true, inicio: t.exp_inicio!.slice(0, 5), fim: t.exp_fim!.slice(0, 5), dias: [...t.exp_dias!] };
@@ -35,6 +36,7 @@ const colunasExpediente = (e: Expediente) => e.proprio
 export default function GestaoTablets() {
   const supabase = useMemo(() => createClient(), []);
   const [tablets, setTablets] = useState<Tablet[] | null>(null);
+  const [listaUnidades, setListaUnidades] = useState<Unidade[]>([]);
   const [padrao, setPadrao] = useState<Config | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
@@ -47,8 +49,10 @@ export default function GestaoTablets() {
     Promise.all([
       supabase.from('tablets').select(COLUNAS_TABLET).order('nome_acs'),
       supabase.from('config').select('hora_inicio, hora_fim, dias, intervalo_seg, fuso').eq('id', 1).maybeSingle(),
-    ]).then(([t, c]) => {
+      supabase.from('unidades').select(COLUNAS_UNIDADE).order('nome'),
+    ]).then(([t, c, u]) => {
       if (!vivo) return;
+      setListaUnidades((u.data as Unidade[]) ?? []);
       setTablets((t.data as unknown as Tablet[]) ?? []);
       setPadrao((c.data as Config) ?? null);
       setErro(t.error ? mensagemErro(t.error) : null);
@@ -57,8 +61,8 @@ export default function GestaoTablets() {
   }, [supabase, versao]);
 
   const unidades = useMemo(
-    () => [...new Set((tablets ?? []).map((t) => t.unidade).filter(Boolean) as string[])].sort().map((u) => ({ valor: u, rotulo: u })),
-    [tablets],
+    () => listaUnidades.filter((u) => u.ativa).map((u) => ({ valor: u.id, rotulo: u.nome, detalhe: u.endereco ?? undefined })),
+    [listaUnidades],
   );
   const visiveis = useMemo(() => {
     const q = normalizar(busca);
@@ -87,7 +91,7 @@ export default function GestaoTablets() {
   return (
     <div className="w-full space-y-6">
       <Cabecalho icone={IconeTablet} titulo="Tablets" descricao="Cadastro dos tablets, código para o app e expediente de cada funcionário.">
-        <Botao onClick={() => setForm({ id: null, nome: '', unidade: '', microarea: '', patrimonio: '', exp: expedienteDe(null, padrao) })}>
+        <Botao onClick={() => setForm({ id: null, nome: '', unidadeId: '', microarea: '', patrimonio: '', exp: expedienteDe(null, padrao) })}>
           <Plus className="size-4" aria-hidden /> Novo tablet
         </Botao>
       </Cabecalho>
@@ -129,7 +133,10 @@ export default function GestaoTablets() {
                   <p className="font-semibold">{t.nome_acs}</p>
                   <p className="text-xs text-slate-gray">{[t.microarea && `Microárea ${t.microarea}`, t.patrimonio && `Pat. ${t.patrimonio}`].filter(Boolean).join(' | ')}</p>
                 </td>
-                <td className={tdCls}>{t.unidade ?? '—'}</td>
+                <td className={tdCls}>
+                  {t.unidade ?? '—'}
+                  {t.unidade && !t.unidade_id && <p className="text-xs text-warning">Sem vínculo com o cadastro de unidades</p>}
+                </td>
                 <td className={tdCls}>
                   <p>{descreverExpediente(configDoTablet(t, padrao))}</p>
                   <p className="text-xs text-slate-gray">{temExpedienteProprio(t) ? 'Próprio' : 'Padrão'}</p>
@@ -153,7 +160,7 @@ export default function GestaoTablets() {
                 <td className={`${tdCls} text-right`}>
                   <div className="flex justify-end gap-1">
                     <BotaoIcone icone={Pencil} rotulo="Editar" onClick={() => setForm({
-                      id: t.id, nome: t.nome_acs, unidade: t.unidade ?? '', microarea: t.microarea ?? '', patrimonio: t.patrimonio ?? '', exp: expedienteDe(t, padrao),
+                      id: t.id, nome: t.nome_acs, unidadeId: t.unidade_id ?? '', microarea: t.microarea ?? '', patrimonio: t.patrimonio ?? '', exp: expedienteDe(t, padrao),
                     })} />
                     {t.ativo && <BotaoIcone icone={KeyRound} rotulo="Novo código de cadastro" onClick={() => novoCodigo(t)} />}
                     <BotaoIcone icone={Power} rotulo={t.ativo ? 'Desativar' : 'Reativar'} perigo={t.ativo} onClick={() => alternarAtivo(t)} />
@@ -191,7 +198,7 @@ function BotaoIcone({ icone: Icone, rotulo, onClick, perigo }: { icone: typeof P
 }
 
 function FormularioTablet({ form, unidades, padrao, onFechar, onSalvo }: {
-  form: Formulario | null; unidades: { valor: string; rotulo: string }[]; padrao: Config | null;
+  form: Formulario | null; unidades: { valor: string; rotulo: string; detalhe?: string }[]; padrao: Config | null;
   onFechar: () => void; onSalvo: (nome: string, codigo: string | null) => void;
 }) {
   const supabase = useMemo(() => createClient(), []);
@@ -209,7 +216,10 @@ function FormularioTablet({ form, unidades, padrao, onFechar, onSalvo }: {
     setOcupado(true);
     setErro(null);
     const dados = {
-      nome_acs: f.nome.trim(), unidade: f.unidade.trim() || null, microarea: f.microarea.trim() || null,
+      nome_acs: f.nome.trim(), unidade_id: f.unidadeId || null,
+      // o nome da unidade é preenchido pelo banco a partir do cadastro
+      ...(f.unidadeId ? {} : { unidade: null }),
+      microarea: f.microarea.trim() || null,
       patrimonio: f.patrimonio.trim() || null, ...colunasExpediente(f.exp),
     };
     let codigo: string | null = null;
@@ -231,7 +241,7 @@ function FormularioTablet({ form, unidades, padrao, onFechar, onSalvo }: {
         <div className="space-y-4">
           <Campo rotulo="Nome do funcionário"><input value={f.nome} maxLength={150} onChange={(e) => setF({ ...f, nome: e.target.value })} className={inputCls} /></Campo>
           <Campo rotulo="Unidade">
-            <Escolha valor={f.unidade} onChange={(v) => setF({ ...f, unidade: v })} opcoes={unidades} livre vazio="Sem unidade" placeholder="Digite a unidade" rotulo="Unidade" />
+            <Escolha valor={f.unidadeId} onChange={(v) => setF({ ...f, unidadeId: v })} opcoes={unidades} vazio="Sem unidade" placeholder="Digite o nome da unidade" rotulo="Unidade" />
           </Campo>
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo rotulo="Microárea"><input value={f.microarea} maxLength={20} onChange={(e) => setF({ ...f, microarea: e.target.value })} className={inputCls} /></Campo>

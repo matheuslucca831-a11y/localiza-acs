@@ -22,6 +22,7 @@ export type Tablet = {
   versao_app: string | null;
   modelo: string | null;
   protegido: boolean | null;
+  unidade_id: string | null;
   exp_inicio: string | null;
   exp_fim: string | null;
   exp_dias: number[] | null;
@@ -32,7 +33,31 @@ export type Tablet = {
 export const COLUNAS_TABLET =
   'id,nome_acs,unidade,microarea,patrimonio,ativo,codigo_cadastro,codigo_expira_em,cadastrado_em,' +
   'ultimo_contato,ultima_lat,ultima_lng,ultima_precisao,ultima_posicao_em,bateria,carregando,gps_ativo,' +
-  'pontos_na_fila,versao_app,modelo,protegido,exp_inicio,exp_fim,exp_dias,criado_em';
+  'pontos_na_fila,versao_app,modelo,protegido,unidade_id,exp_inicio,exp_fim,exp_dias,criado_em';
+
+export type Unidade = {
+  id: string;
+  nome: string;
+  telefone: string | null;
+  endereco: string | null;
+  lat: number | null;
+  lng: number | null;
+  posicao_conferida: boolean;
+  ativa: boolean;
+};
+export const COLUNAS_UNIDADE = 'id,nome,telefone,endereco,lat,lng,posicao_conferida,ativa';
+
+/** Distância em metros entre dois pontos (fórmula de haversine) */
+export function distanciaMetros(lat1: number, lng1: number, lat2: number, lng2: number) {
+  const r = 6371000;
+  const rad = (g: number) => (g * Math.PI) / 180;
+  const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
+  return 2 * r * Math.asin(Math.sqrt(a));
+}
+
+export function textoDistancia(m: number) {
+  return m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`;
+}
 
 export type TipoComando = 'foto' | 'alarme' | 'parar_alarme';
 export type StatusComando = 'pendente' | 'entregue' | 'concluido' | 'recusado' | 'expirado' | 'cancelado';

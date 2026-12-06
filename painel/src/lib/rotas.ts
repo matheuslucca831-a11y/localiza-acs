@@ -18,7 +18,7 @@ const TODOS: Papel[] = ['administrador', 'coordenador'];
 export const ROTAS: Rota[] = [
   { path: '/mapa', titulo: 'Mapa', descricao: 'Onde está cada tablet agora, foto, alarme e trajeto.', icone: MapPinned, papeis: TODOS },
   { path: '/tablets', titulo: 'Tablets', descricao: 'Cadastro dos tablets, códigos e expediente de cada funcionário.', icone: Tablet, papeis: ['administrador'], grupo: 'Gestão' },
-  { path: '/administracao', titulo: 'Administração', curto: 'Admin', descricao: 'Usuários, expediente padrão, segurança e auditoria.', icone: Settings, papeis: ['administrador'] },
+  { path: '/administracao', titulo: 'Administração', curto: 'Admin', descricao: 'Usuários, unidades, expediente padrão, segurança e auditoria.', icone: Settings, papeis: ['administrador'] },
   { path: '/conta', titulo: 'Minha conta', curto: 'Conta', descricao: 'Senha, verificação em duas etapas e aparelhos.', icone: UserCog, papeis: TODOS, grupo: 'Conta' },
 ];
 

@@ -49,7 +49,8 @@ Para atualizar um projeto que já roda:
 1. No **SQL Editor**, rode, nesta ordem:
    `supabase/migrations/20261206020000_seguranca_painel.sql`,
    `supabase/migrations/20261206030000_sem_internet_e_eventos.sql` e
-   `supabase/primeiro_acesso.sql` (com o seu e-mail).
+   `supabase/primeiro_acesso.sql` (com o seu e-mail) e
+   `supabase/migrations/20261206040000_unidades.sql` (unidades de saúde de São Sebastião com localização).
 2. Publique a função **loc-usuarios**, que cria e gerencia os acessos, com a verificação de JWT desligada.
    Publique também a **tablet-api** atualizada.
 3. Rode o painel:
@@ -126,6 +127,16 @@ Para atualizar um projeto que já roda:
   **Limite:** em alguns modelos o atalho de dados móveis do painel rápido continua funcionando; nesse caso o
   tablet fica sem internet, mas os pontos continuam sendo guardados e sobem depois.
   Para tirar o modo protegido de um tablet, é preciso resetar o aparelho.
+
+## Unidades de saúde
+
+- As 49 unidades da lista da FSPSS (nome, telefone e endereço) já vêm cadastradas.
+  A posição de 45 delas veio do OpenStreetMap; 4 ficaram sem posição (Centro Gestacional, Centro de Saúde II,
+  USF Pontal da Cruz e Centro de Especialidades Costa Norte).
+- Todas aparecem como **aproximadas**. Em *Administração → Unidades*, abra cada uma, clique (ou arraste o marcador)
+  no lugar exato e toque em **Posição conferida**.
+- No cadastro do tablet, a unidade é escolhida da lista (digite e escolha). O mapa mostra as unidades
+  (botão **Unidades**) e o detalhe do tablet mostra a que distância o ACS está da unidade dele.
 
 ## Limitações do protótipo / próximos passos
 

@@ -7,8 +7,9 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { dataHoraBR, horaBR, mensagemErro, tempoRelativo } from '@/lib/formato';
 import {
-  EVENTOS, ROTULO_STATUS, ROTULO_TIPO, TOM_STATUS, configDoTablet, dentroDoHorario, descreverExpediente, inicioDeHoje,
-  situacao, temExpedienteProprio, type Comando, type Config, type Evento, type Foto, type Ponto, type Tablet, type TipoComando,
+  EVENTOS, ROTULO_STATUS, ROTULO_TIPO, TOM_STATUS, configDoTablet, dentroDoHorario, descreverExpediente, distanciaMetros, inicioDeHoje,
+  situacao, temExpedienteProprio, textoDistancia, type Comando, type Config, type Evento, type Foto, type Ponto, type Tablet,
+  type TipoComando, type Unidade,
 } from '@/lib/tablets';
 import Janela from '@/components/Janela';
 import { mostrarRecado } from '@/components/Recado';
@@ -18,6 +19,7 @@ type FotoComUrl = Foto & { url?: string };
 
 type Props = {
   tablet: Tablet;
+  unidade: Unidade | null;
   padrao: Config | null;
   agora: number;
   onVoltar: () => void;
@@ -27,7 +29,7 @@ type Props = {
   onEsconderTrajeto: () => void;
 };
 
-export default function PainelTablet({ tablet, padrao, agora, onVoltar, trajeto, carregandoTrajeto, onVerTrajeto, onEsconderTrajeto }: Props) {
+export default function PainelTablet({ tablet, unidade, padrao, agora, onVoltar, trajeto, carregandoTrajeto, onVerTrajeto, onEsconderTrajeto }: Props) {
   const supabase = useMemo(() => createClient(), []);
   const [comandos, setComandos] = useState<Comando[]>([]);
   const [fotos, setFotos] = useState<FotoComUrl[]>([]);
@@ -96,6 +98,8 @@ export default function PainelTablet({ tablet, padrao, agora, onVoltar, trajeto,
   const alarmeTocando = ultimoAlarme?.status === 'pendente' || ultimoAlarme?.status === 'entregue';
   const temPosicao = tablet.ultima_lat != null && tablet.ultima_lng != null;
   const pontosSemInternet = trajeto?.filter((p) => p.sem_internet).length ?? 0;
+  const distancia = unidade?.lat != null && unidade.lng != null && temPosicao
+    ? distanciaMetros(unidade.lat, unidade.lng, tablet.ultima_lat!, tablet.ultima_lng!) : null;
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -127,6 +131,21 @@ export default function PainelTablet({ tablet, padrao, agora, onVoltar, trajeto,
         )}
 
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+          <dt className="text-slate-gray">Unidade</dt>
+          <dd>
+            {unidade ? (
+              <>
+                {unidade.nome}
+                {unidade.telefone && <span className="block text-xs text-slate-gray">{unidade.telefone}</span>}
+                {distancia != null && (
+                  <span className="block text-xs text-slate-gray">
+                    Está a <b className="text-ink-charcoal">{textoDistancia(distancia)}</b> da unidade
+                    {!unidade.posicao_conferida && ' (posição da unidade aproximada)'}
+                  </span>
+                )}
+              </>
+            ) : <span className="text-slate-gray">{tablet.unidade ? `${tablet.unidade} (sem vínculo com o cadastro)` : 'Não vinculada'}</span>}
+          </dd>
           <dt className="text-slate-gray">Expediente</dt>
           <dd>{descreverExpediente(expediente)} <span className="text-slate-gray">({temExpedienteProprio(tablet) ? 'próprio' : 'padrão'})</span></dd>
           <dt className="text-slate-gray">Última posição</dt>
