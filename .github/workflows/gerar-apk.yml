@@ -10,6 +10,11 @@ on:
 permissions:
   contents: write
 
+# um build por vez, para os números de versão não se cruzarem
+concurrency:
+  group: gerar-apk
+  cancel-in-progress: false
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -25,6 +30,9 @@ jobs:
           java-version: "17"
 
       - uses: gradle/actions/setup-gradle@v4
+
+      - name: Número da versão
+        run: echo "VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       - name: Chave fixa de assinatura
         env:
@@ -51,11 +59,27 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           retention-days: 30
 
-      - name: Publicar link fixo para baixar no celular
+      - name: Publicar link fixo e atualização automática
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk LocalizaACS.apk
-          gh release delete apk --yes --cleanup-tag || true
-          gh release create apk LocalizaACS.apk --title "APK mais recente" --notes "Gerado automaticamente do commit ${GITHUB_SHA::7}." --latest
+          NOTAS="Versão 0.3.$VERSION_CODE — commit ${GITHUB_SHA::7}."
+          ARQUIVOS="LocalizaACS.apk"
+          if [ -n "${KEYSTORE_PATH:-}" ]; then
+            # só anuncia a atualização automática quando o APK sai com a chave fixa
+            printf '{"versionCode": %s, "versionName": "0.3.%s", "url": "https://github.com/%s/releases/download/apk/LocalizaACS.apk", "commit": "%s"}\n' \
+              "$VERSION_CODE" "$VERSION_CODE" "$GITHUB_REPOSITORY" "${GITHUB_SHA::7}" > versao.json
+            ARQUIVOS="$ARQUIVOS versao.json"
+          else
+            NOTAS="$NOTAS ATENÇÃO: sem chave fixa — não instala por cima e não atualiza sozinho."
+          fi
+          if gh release view apk > /dev/null 2>&1; then
+            # APK primeiro, depois o versao.json: o tablet nunca vê um anúncio sem o arquivo
+            for f in $ARQUIVOS; do gh release upload apk "$f" --clobber; done
+            [ -z "${KEYSTORE_PATH:-}" ] && gh release delete-asset apk versao.json --yes 2>/dev/null || true
+            gh release edit apk --notes "$NOTAS"
+          else
+            gh release create apk $ARQUIVOS --title "APK mais recente" --notes "$NOTAS" --latest
+          fi

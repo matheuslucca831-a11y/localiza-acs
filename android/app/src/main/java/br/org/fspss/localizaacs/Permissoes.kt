@@ -45,4 +45,7 @@ object Permissoes {
     }
 
     fun sobreporApps(ctx: Context) = Settings.canDrawOverlays(ctx)
+
+    /** "Instalar apps desconhecidos" liberado para o próprio app (necessário para se atualizar). */
+    fun instalarAtualizacoes(ctx: Context) = ctx.packageManager.canRequestPackageInstalls()
 }

@@ -32,6 +32,14 @@ class Prefs(ctx: Context) {
         get() = sp.getString("ultimo_erro", null)
         set(v) = sp.edit().putString("ultimo_erro", v).apply()
 
+    var ultimaVerificacaoAtualizacao: Long
+        get() = sp.getLong("atualizacao_verificada_em", 0L)
+        set(v) = sp.edit().putLong("atualizacao_verificada_em", v).apply()
+
+    var statusAtualizacao: String?
+        get() = sp.getString("atualizacao_status", null)
+        set(v) = sp.edit().putString("atualizacao_status", v).apply()
+
     val cadastrado: Boolean get() = token != null
 
     fun horario(): Horario = Horario.de(configJson)

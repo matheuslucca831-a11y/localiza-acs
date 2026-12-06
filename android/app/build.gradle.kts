@@ -14,11 +14,17 @@ android {
         applicationId = "br.org.fspss.localizaacs"
         minSdk = 26          // Android 8.0
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        // No GitHub, VERSION_CODE = 100 + número do build: cada build novo é maior que o anterior,
+        // e é isso que o app compara para saber se há atualização.
+        val numeroBuild = System.getenv("VERSION_CODE")?.toIntOrNull()
+        versionCode = numeroBuild ?: 2
+        versionName = if (numeroBuild != null) "0.3.$numeroBuild" else "0.3.0-local"
 
         val api = (project.findProperty("TABLET_API_URL") as String?) ?: ""
         buildConfigField("String", "TABLET_API_URL", "\"$api\"")
+
+        val atualizacao = (project.findProperty("ATUALIZACAO_URL") as String?) ?: ""
+        buildConfigField("String", "ATUALIZACAO_URL", "\"$atualizacao\"")
     }
 
     signingConfigs {

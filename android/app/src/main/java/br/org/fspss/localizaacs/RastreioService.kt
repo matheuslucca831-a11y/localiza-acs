@@ -158,6 +158,8 @@ class RastreioService : Service() {
             soltarCpu()
         }
 
+        Atualizador.talvezVerificar(this)
+
         val periodo = if (dentro) h.intervaloSeg * 1000L else SYNC_FORA_MS
         if (ultimaSync == 0L || SystemClock.elapsedRealtime() - ultimaSync >= periodo - 1500) sincronizar()
 

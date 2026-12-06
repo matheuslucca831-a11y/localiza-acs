@@ -20,6 +20,7 @@ object Notificacoes {
     const val ID_FOTO = 2
     const val ID_ALARME = 3
     const val ID_AVISO = 4
+    const val ID_ATUALIZACAO = 5
 
     fun criarCanais(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
@@ -122,6 +123,21 @@ object Notificacoes {
             .setAutoCancel(true)
             .build()
         notificar(ctx, ID_AVISO, n)
+    }
+
+    /** Android pediu confirmação para instalar a atualização. */
+    fun atualizacao(ctx: Context, confirmar: Intent) {
+        val pi = PendingIntent.getActivity(
+            ctx, ID_ATUALIZACAO, confirmar, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = NotificationCompat.Builder(ctx, CANAL_AVISOS)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("Atualização do Localiza ACS")
+            .setContentText("Toque para instalar a versão nova.")
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        notificar(ctx, ID_ATUALIZACAO, n)
     }
 
     fun cancelar(ctx: Context, id: Int) {

@@ -198,10 +198,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        item(
+            "Instalar atualizações automáticas", Permissoes.instalarAtualizacoes(this),
+            dica = "Na tela que abrir, ative \"Permitir desta fonte\".",
+        ) {
+            abrirAjuste(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+        }
+
         secao("Situação")
         txtSituacao = texto("")
         raiz.addView(
             botao("Enviar agora") { RastreioService.iniciar(this, enviarAgora = true) },
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT),
+        )
+        raiz.addView(
+            botao("Procurar atualização") { Atualizador.verificar(this) },
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT),
         )
 
@@ -227,6 +238,8 @@ class MainActivity : AppCompatActivity() {
             val prec = if (it.precisao >= 0) " (±%.0f m)".format(Locale.US, it.precisao) else ""
             linhas += "Última posição: %.6f, %.6f%s às %s".format(Locale.US, it.lat, it.lng, prec, hora(it.quando))
         }
+        linhas += "Versão do app: ${BuildConfig.VERSION_NAME}" +
+            (prefs.statusAtualizacao?.let { " — $it" } ?: "")
         t.text = linhas.joinToString("\n")
     }
 

@@ -76,6 +76,18 @@ Para publicar, suba a pasta `painel` na Vercel com as mesmas duas variáveis de 
 - Para atualizar um projeto que já roda a v0.1: rode `supabase/migrations/20261206000000_expediente_por_tablet_e_cancelamento.sql` no SQL Editor
   e publique de novo a função `tablet-api` (com a verificação de JWT desligada).
 
+## Atualização automática do app
+
+- Cada `push` que muda a pasta `android` gera um APK novo no GitHub (versão `0.3.N`, sempre maior que a anterior)
+  e publica um `versao.json` junto, no mesmo release.
+- O app confere esse arquivo a cada 3 h (ou no botão **Procurar atualização**), baixa o APK e instala.
+  No Android 12+ a instalação é silenciosa; nos mais antigos aparece uma notificação "toque para instalar".
+- Requisitos:
+  - os segredos `KEYSTORE_BASE64` e `KEYSTORE_PASSWORD` cadastrados no GitHub (veja `chave-assinatura/LEIA-ME.txt`).
+    Sem a chave fixa, o `versao.json` não é publicado e nada se atualiza;
+  - no tablet, o item **Instalar atualizações automáticas** liberado;
+  - o repositório **público**, porque o tablet baixa sem login.
+
 ## Limitações do protótipo / próximos passos
 
 - **Bateria:** GPS em alta precisão a cada 30 s gasta bastante. Teste um dia inteiro num tablet.
