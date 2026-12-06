@@ -1,0 +1,82 @@
+# Localiza ACS — protótipo
+
+Localização dos tablets dos ACS em tempo real, com pedido de foto e alarme remoto.
+
+```
+android/    App do tablet (Kotlin, Android 8+)
+supabase/   Banco (migration SQL) + Edge Function "tablet-api"
+painel/     Painel do controlador (Next.js + mapa OpenStreetMap)
+```
+
+## Como funciona
+
+- **No expediente** (padrão seg–sex, 7h–17h), o app liga o GPS em **alta precisão** e grava um ponto a cada **30 s**.
+  Cada ponto vai para uma fila no próprio tablet e só sai dela quando o servidor confirma o recebimento.
+  Sem sinal, os pontos ficam guardados e sobem quando a internet volta (até 7 dias).
+- **Fora do expediente**, o GPS é desligado e nada de localização é enviado.
+  O servidor também descarta qualquer ponto fora do horário (regra nos dois lados).
+  O app só consulta comandos a cada 5 min, para o **alarme** funcionar com tablet perdido.
+- **Pedido de foto**: o painel cria o comando, e o tablet recebe em até 30 s.
+  A tela da câmera abre por cima de tudo e toca um aviso até o ACS tocar na tela.
+  O ACS tira a foto (câmera frontal, pode trocar) e envia.
+  A foto chega no painel com hora e local. Se ninguém tirar em 10 min, o pedido expira.
+- **Alarme**: toca no canal de alarme, no volume máximo e por cima do modo silencioso, por até 3 min.
+  Para quando alguém toca em "Parar alarme" no tablet ou quando o controlador para pelo painel.
+- O expediente e o intervalo são configurados no painel. Os tablets pegam a mudança na próxima sincronização, sem gerar APK novo.
+
+## 1. Supabase
+
+1. Crie um projeto (ou use um existente) e rode `supabase/migrations/20261205000000_localiza_acs.sql` no **SQL Editor**.
+2. Publique a função **sem verificação de JWT**, porque o tablet usa o próprio token:
+   ```bash
+   supabase functions deploy tablet-api --no-verify-jwt --project-ref vyvgdacjzzoxhawqnwaf
+   ```
+3. Em **Authentication → Providers → Email**, desligue "Allow new users to sign up".
+   Crie os usuários dos controladores em **Authentication → Users → Add user**.
+   No protótipo, todo usuário logado é controlador.
+
+## 2. Painel
+
+```bash
+cd painel
+cp .env.example .env.local     # cole a Publishable key (sb_publishable_...)
+npm install
+npm run dev                    # http://localhost:3000
+```
+Para publicar, suba a pasta `painel` na Vercel com as mesmas duas variáveis de ambiente (`NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`).
+
+## 3. App do tablet
+
+1. Em `android/gradle.properties`, troque `TABLET_API_URL` pela URL da sua função:
+   `https://vyvgdacjzzoxhawqnwaf.supabase.co/functions/v1/tablet-api` (já preenchido)
+2. Abra a pasta `android` no **Android Studio** e use **Build → Build APK(s)**.
+   O APK sai em `app/build/outputs/apk/debug/`.
+3. Instale nos tablets direto pelo APK (cabo USB, Drive ou pendrive), não pela Play Store.
+4. No painel, em **Tablets e expediente**, cadastre o ACS. Vai aparecer um **código de 6 caracteres**, válido por 48 h.
+5. No tablet, abra o app, digite o código e libere tudo da lista de permissões:
+   - Localização precisa + **"Permitir o tempo todo"** (obrigatórias)
+   - GPS ligado (obrigatório)
+   - Notificações, câmera, sem economia de bateria, aparecer sobre outros apps e notificação em tela cheia (Android 14+)
+   - **Samsung:** coloque também o app em *Configurações → Bateria → Apps que nunca são suspensos*
+
+## Teste rápido
+
+1. Com o tablet cadastrado, dentro do expediente, ande uns minutos. O ponto se move no mapa e "Mostrar o trajeto de hoje" desenha o caminho.
+2. Clique em **Pedir foto**. Em até 30 s a câmera abre no tablet, tocando. Tire e envie, e a foto aparece no painel.
+3. Clique em **Tocar alarme**, depois em **Parar alarme** no painel ou no tablet.
+4. Ative o modo avião por alguns minutos e desative. Os pontos do período sobem de uma vez.
+5. Mude o fim do expediente para daqui a 2 min. O app troca a notificação para "Fora do expediente" e desliga o GPS.
+
+## Limitações do protótipo / próximos passos
+
+- **Bateria:** GPS em alta precisão a cada 30 s gasta bastante. Teste um dia inteiro num tablet.
+  Se não aguentar, aumente o intervalo no painel (60 s já ajuda muito).
+- **Atraso dos comandos:** chegam em até 30 s, porque o tablet consulta a cada envio.
+  Para chegar na hora, o próximo passo é usar push do Firebase Cloud Messaging.
+- **Desinstalação:** para o ACS não desinstalar nem forçar a parada, instale o app como *device owner*
+  (tablet resetado, via `adb`) ou use um MDM.
+- O token do tablet fica nas preferências do app. Para produção, use `EncryptedSharedPreferences`.
+- Precisa do Google Play Services, que os tablets Samsung e a maioria dos outros já têm.
+- Retenção de 90 dias para as posições: a função está pronta na migration. Ative o `pg_cron` para rodar todo dia.
+- **LGPD:** antes de colocar em produção, aprove uma norma interna da FSPSS sobre o uso, e os ACS precisam ser informados.
+  A notificação fixa no tablet mostra quando a localização está ativa.

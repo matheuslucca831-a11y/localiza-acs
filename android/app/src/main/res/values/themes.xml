@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Tema" parent="Theme.AppCompat.Light.DarkActionBar">
+        <item name="colorPrimary">#0B6E4F</item>
+        <item name="colorPrimaryDark">#08543C</item>
+        <item name="colorAccent">#0B6E4F</item>
+    </style>
+
+    <style name="Tema.TelaCheia" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>
