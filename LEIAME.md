@@ -35,15 +35,31 @@ painel/     Painel do controlador (Next.js + mapa OpenStreetMap)
    Crie os usuários dos controladores em **Authentication → Users → Add user**.
    No protótipo, todo usuário logado é controlador.
 
-## 2. Painel
+## 2. Painel (padrão SIGER RH)
 
-```bash
-cd painel
-cp .env.example .env.local     # cole a Publishable key (sb_publishable_...)
-npm install
-npm run dev                    # http://localhost:3000
-```
-Para publicar, suba a pasta `painel` na Vercel com as mesmas duas variáveis de ambiente (`NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`).
+Visual, login e segurança no mesmo padrão do SIGER RH:
+- Dois tipos de acesso: **Administrador** (tudo) e **Coordenador** (mapa, foto, alarme e trajeto).
+- **Verificação em duas etapas obrigatória** (código do app autenticador). Sem ela, o banco não entrega nenhum dado.
+- A sessão sai sozinha depois de um tempo sem uso (padrão 60 min, muda em Administração → Segurança).
+- **Auditoria** que ninguém apaga: entradas, consultas de trajeto, pedidos de foto, alarmes, cadastros e mudanças de expediente.
+- O histórico de posições só é lido pela função `trajeto()`, que registra quem consultou o trajeto de quem (LGPD).
+- CSP com hash por página e cabeçalhos de segurança (`vercel.json`), prontos para quando for publicar.
+
+Para atualizar um projeto que já roda:
+1. No **SQL Editor**, rode, nesta ordem:
+   `supabase/migrations/20261206020000_seguranca_painel.sql`,
+   `supabase/migrations/20261206030000_sem_internet_e_eventos.sql` e
+   `supabase/primeiro_acesso.sql` (com o seu e-mail).
+2. Publique a função **loc-usuarios**, que cria e gerencia os acessos, com a verificação de JWT desligada.
+   Publique também a **tablet-api** atualizada.
+3. Rode o painel:
+   ```bash
+   cd painel
+   cp .env.example .env.local     # cole a Publishable key (sb_publishable_...)
+   npm install
+   npm run dev                    # http://localhost:3000
+   ```
+4. No primeiro acesso, o painel pede para cadastrar o app autenticador (Google Authenticator, Microsoft Authenticator...).
 
 ## 3. App do tablet
 
