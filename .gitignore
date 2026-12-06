@@ -10,3 +10,8 @@ android/app/build/
 android/local.properties
 android/.idea/
 *.iml
+
+# chave de assinatura — nunca subir
+chave-assinatura/
+*.jks
+*.keystore
