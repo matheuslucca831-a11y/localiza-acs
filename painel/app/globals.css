@@ -121,6 +121,11 @@ button.link:hover { text-decoration: underline; }
 .status-pendente, .status-entregue { background: #fff4d6; color: #7a5a00; }
 .status-concluido { background: #dff3e8; color: #0b6e4f; }
 .status-recusado, .status-expirado { background: #fde3e1; color: #a52019; }
+.status-cancelado { background: #eceff1; color: #5f6b68; }
+.historico .acao-item { grid-column: 1 / -1; justify-self: start; font-size: .82rem; }
+.expediente-editor { border: 1px solid var(--borda); border-radius: 8px; padding: .75rem; margin-bottom: .75rem; }
+.expediente-editor .check { margin-bottom: .5rem; }
+.tag { display: inline-block; font-size: .75rem; padding: .05rem .45rem; border-radius: 99px; background: #e6f2ee; color: var(--verde); margin-left: .35rem; }
 
 .modal { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.75); display: grid; place-items: center; padding: 1rem; }
 .modal figure { margin: 0; background: #fff; border-radius: var(--raio); overflow: hidden; max-width: min(900px, 95vw); }

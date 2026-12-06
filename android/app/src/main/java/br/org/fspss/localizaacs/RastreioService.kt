@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Serviço em primeiro plano que:
  *  - no expediente: liga o GPS em alta precisão (a cada N s), guarda os pontos
  *    na fila local e envia ao servidor;
- *  - fora do expediente: desliga o GPS e só consulta comandos (alarme) a cada 5 min;
+ *  - fora do expediente: desliga o GPS e só consulta comandos (alarme) e mudanças de horário a cada 1 min;
  *  - executa os comandos que o servidor devolve.
  */
 class RastreioService : Service() {
@@ -40,7 +40,7 @@ class RastreioService : Service() {
         private const val TAG = "RastreioService"
         const val ACAO_ENVIAR_AGORA = "br.org.fspss.localizaacs.ENVIAR_AGORA"
         private const val CICLO_FORA_MS = 60_000L
-        private const val SYNC_FORA_MS = 5 * 60_000L
+        private const val SYNC_FORA_MS = 60_000L   // fora do expediente: só busca comandos e mudanças de horário
 
         /** Inicia o serviço, se o tablet estiver cadastrado e com permissão de localização. */
         fun iniciar(ctx: Context, enviarAgora: Boolean = false) {

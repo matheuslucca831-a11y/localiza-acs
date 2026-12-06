@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { Comando, Config, Foto, Tablet, TipoComando } from "@/lib/tipos";
-import { dataHora, dentroDoHorario, hora, ROTULO_STATUS, ROTULO_TIPO, situacao, tempoRelativo } from "@/lib/util";
+import {
+  configDoTablet, dataHora, dentroDoHorario, descreverExpediente, hora, ROTULO_STATUS, ROTULO_TIPO, situacao,
+  temExpedienteProprio, tempoRelativo,
+} from "@/lib/util";
 
 type Props = {
   tablet: Tablet;
@@ -78,9 +81,21 @@ export default function DetalheTablet({ tablet, config, agora, mostrarRastro, on
     setEnviando(null);
   }
 
+  async function cancelar(c: Comando) {
+    setErro(null);
+    const { error } = await supabase
+      .from("comandos")
+      .update({ status: "cancelado", detalhe: "Cancelado pelo painel", concluido_em: new Date().toISOString() })
+      .eq("id", c.id)
+      .in("status", ["pendente", "entregue"]);
+    if (error) setErro("Não foi possível cancelar: " + error.message);
+  }
+
   const s = situacao(tablet, config, agora);
-  const noExpediente = dentroDoHorario(config, new Date(agora));
-  const fotoEmAndamento = comandos.some((c) => c.tipo === "foto" && (c.status === "pendente" || c.status === "entregue"));
+  const expediente = configDoTablet(tablet, config);
+  const noExpediente = dentroDoHorario(expediente, new Date(agora));
+  const pedidoAberto = comandos.find((c) => c.tipo === "foto" && (c.status === "pendente" || c.status === "entregue"));
+  const fotoEmAndamento = !!pedidoAberto;
   const alarmeAtivo = comandos.find((c) => c.tipo === "alarme")?.status;
   const alarmeTocando = alarmeAtivo === "pendente" || alarmeAtivo === "entregue";
   const temPosicao = tablet.ultima_lat != null && tablet.ultima_lng != null;
@@ -98,6 +113,11 @@ export default function DetalheTablet({ tablet, config, agora, mostrarRastro, on
       <div className="selo" style={{ background: s.cor }}>{s.rotulo}</div>
 
       <dl className="dados">
+        <dt>Expediente</dt>
+        <dd>
+          {descreverExpediente(expediente)}
+          {temExpedienteProprio(tablet) ? <span className="tag">próprio</span> : <span className="suave"> (padrão)</span>}
+        </dd>
         <dt>Última posição</dt>
         <dd>
           {temPosicao ? (
@@ -167,6 +187,12 @@ export default function DetalheTablet({ tablet, config, agora, mostrarRastro, on
           </button>
         )}
       </div>
+      {pedidoAberto && (
+        <p className="suave pequeno">
+          Aguardando a foto ({ROTULO_STATUS[pedidoAberto.status].toLowerCase()}, pedida às {hora(pedidoAberto.criado_em)}).{" "}
+          <button className="link" onClick={() => cancelar(pedidoAberto)}>Cancelar pedido</button>
+        </p>
+      )}
       {!noExpediente && <p className="suave pequeno">Fora do expediente o pedido de foto fica desativado. O alarme continua disponível para achar tablet perdido.</p>}
       {erro && <p className="erro">{erro}</p>}
 

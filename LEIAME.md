@@ -67,6 +67,15 @@ Para publicar, suba a pasta `painel` na Vercel com as mesmas duas variáveis de 
 4. Ative o modo avião por alguns minutos e desative. Os pontos do período sobem de uma vez.
 5. Mude o fim do expediente para daqui a 2 min. O app troca a notificação para "Fora do expediente" e desliga o GPS.
 
+## Atualização v0.2 (06/12/2026)
+
+- **Foto recusada:** se o funcionário fechar a tela da câmera (botão Fechar, Voltar ou Início) sem enviar, o painel mostra *Recusado* com o motivo e libera um novo pedido.
+  O controlador também pode **cancelar** um pedido em aberto no painel.
+- **Expediente por funcionário:** cada tablet pode ter dias e horário próprios (*Tablets e expediente → Expediente*). Quem não tem usa o expediente padrão.
+- Fora do expediente o app consulta o servidor a cada 1 min (antes 5), então mudanças de horário e alarmes chegam mais rápido.
+- Para atualizar um projeto que já roda a v0.1: rode `supabase/migrations/20261206000000_expediente_por_tablet_e_cancelamento.sql` no SQL Editor
+  e publique de novo a função `tablet-api` (com a verificação de JWT desligada).
+
 ## Limitações do protótipo / próximos passos
 
 - **Bateria:** GPS em alta precisão a cada 30 s gasta bastante. Teste um dia inteiro num tablet.

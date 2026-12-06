@@ -85,6 +85,20 @@ async function lerConfig(): Promise<Config> {
   return (data as Config) ?? CONFIG_PADRAO;
 }
 
+type ExpedienteProprio = { exp_inicio: string | null; exp_fim: string | null; exp_dias: number[] | null };
+
+/** Expediente do funcionário, se tiver um próprio; senão, o padrão. */
+function configDo(base: Config, t: ExpedienteProprio): Config {
+  if (t.exp_inicio && t.exp_fim && t.exp_dias?.length) {
+    return { ...base, hora_inicio: t.exp_inicio, hora_fim: t.exp_fim, dias: t.exp_dias };
+  }
+  return base;
+}
+
+async function configDoTablet(t: ExpedienteProprio): Promise<Config> {
+  return configDo(await lerConfig(), t);
+}
+
 const DIA_SEMANA: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
 
 function minutos(hhmm: string) {
@@ -109,18 +123,24 @@ function dentroDoHorario(cfg: Config, quando: Date): boolean {
 // ---------------------------------------------------------------------
 // Autenticação do tablet
 // ---------------------------------------------------------------------
-type Tablet = { id: string; ultima_posicao_em: string | null };
+type Tablet = ExpedienteProprio & { id: string; ultima_posicao_em: string | null };
 
 async function autenticar(req: Request): Promise<Tablet | null> {
   const token = req.headers.get("x-tablet-token");
   if (!token || token.length < 32) return null;
   const { data } = await sb
     .from("tablets")
-    .select("id, ativo, ultima_posicao_em")
+    .select("id, ativo, ultima_posicao_em, exp_inicio, exp_fim, exp_dias")
     .eq("token_hash", await sha256(token))
     .maybeSingle();
   if (!data || !data.ativo) return null;
-  return { id: data.id, ultima_posicao_em: data.ultima_posicao_em };
+  return {
+    id: data.id,
+    ultima_posicao_em: data.ultima_posicao_em,
+    exp_inicio: data.exp_inicio,
+    exp_fim: data.exp_fim,
+    exp_dias: data.exp_dias,
+  };
 }
 
 // ---------------------------------------------------------------------
@@ -132,7 +152,7 @@ async function registrar(corpo: Record<string, unknown>) {
 
   const { data: t } = await sb
     .from("tablets")
-    .select("id, nome_acs, unidade, ativo, codigo_expira_em")
+    .select("id, nome_acs, unidade, ativo, codigo_expira_em, exp_inicio, exp_fim, exp_dias")
     .eq("codigo_cadastro", codigo)
     .maybeSingle();
 
@@ -160,7 +180,7 @@ async function registrar(corpo: Record<string, unknown>) {
   return json({
     token,
     tablet: { id: t.id, nome_acs: t.nome_acs, unidade: t.unidade },
-    config: await lerConfig(),
+    config: await configDoTablet(t),
   });
 }
 
@@ -175,7 +195,7 @@ async function sincronizar(req: Request, corpo: Record<string, unknown>) {
   const tablet = await autenticar(req);
   if (!tablet) return json({ erro: "Tablet não autorizado." }, 401);
 
-  const cfg = await lerConfig();
+  const cfg = await configDoTablet(tablet);
   const agora = new Date();
   const limiteFuturo = agora.getTime() + 5 * 60_000;
 
@@ -304,7 +324,7 @@ async function receberFoto(req: Request) {
   const tablet = await autenticar(req);
   if (!tablet) return json({ erro: "Tablet não autorizado." }, 401);
 
-  const cfg = await lerConfig();
+  const cfg = await configDoTablet(tablet);
   if (!dentroDoHorario(cfg, new Date())) return json({ erro: "Fora do expediente." }, 403);
 
   const form = await req.formData();
@@ -350,7 +370,8 @@ async function receberFoto(req: Request) {
   if (comandoId) {
     await sb.from("comandos")
       .update({ status: "concluido", concluido_em: new Date().toISOString(), detalhe: null })
-      .eq("id", comandoId);
+      .eq("id", comandoId)
+      .in("status", ["pendente", "entregue"]);
   }
 
   return json({ ok: true, caminho });

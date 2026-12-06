@@ -19,6 +19,10 @@ export type Tablet = {
   pontos_na_fila: number | null;
   versao_app: string | null;
   modelo: string | null;
+  /** Expediente próprio do funcionário (todos null = usa o padrão) */
+  exp_inicio: string | null;
+  exp_fim: string | null;
+  exp_dias: number[] | null;
   criado_em: string;
 };
 
@@ -26,10 +30,10 @@ export type Tablet = {
 export const COLUNAS_TABLET =
   "id,nome_acs,unidade,microarea,patrimonio,ativo,codigo_cadastro,codigo_expira_em,cadastrado_em," +
   "ultimo_contato,ultima_lat,ultima_lng,ultima_precisao,ultima_posicao_em,bateria,carregando,gps_ativo," +
-  "pontos_na_fila,versao_app,modelo,criado_em";
+  "pontos_na_fila,versao_app,modelo,exp_inicio,exp_fim,exp_dias,criado_em";
 
 export type TipoComando = "foto" | "alarme" | "parar_alarme";
-export type StatusComando = "pendente" | "entregue" | "concluido" | "recusado" | "expirado";
+export type StatusComando = "pendente" | "entregue" | "concluido" | "recusado" | "expirado" | "cancelado";
 
 export type Comando = {
   id: string;

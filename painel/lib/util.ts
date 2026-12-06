@@ -12,6 +12,7 @@ export const ROTULO_STATUS: Record<StatusComando, string> = {
   concluido: "Concluído",
   recusado: "Recusado",
   expirado: "Expirou",
+  cancelado: "Cancelado",
 };
 
 export const DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
@@ -26,6 +27,27 @@ const SEMANA: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5,
 function minutos(hhmm: string) {
   const [h, m] = hhmm.split(":").map(Number);
   return h * 60 + (m || 0);
+}
+
+/** Expediente do funcionário, se tiver um próprio; senão, o padrão. */
+export function configDoTablet(t: Pick<Tablet, "exp_inicio" | "exp_fim" | "exp_dias">, cfg: Config | null): Config | null {
+  if (cfg && t.exp_inicio && t.exp_fim && t.exp_dias?.length) {
+    return { ...cfg, hora_inicio: t.exp_inicio, hora_fim: t.exp_fim, dias: t.exp_dias };
+  }
+  return cfg;
+}
+
+export function temExpedienteProprio(t: Pick<Tablet, "exp_inicio" | "exp_fim" | "exp_dias">) {
+  return Boolean(t.exp_inicio && t.exp_fim && t.exp_dias?.length);
+}
+
+/** "Seg a Sex, 07:00–13:00" */
+export function descreverExpediente(cfg: Pick<Config, "hora_inicio" | "hora_fim" | "dias"> | null) {
+  if (!cfg) return "—";
+  const d = [...cfg.dias].sort((a, b) => a - b);
+  const seguidos = d.length > 2 && d.every((x, i) => i === 0 || x === d[i - 1] + 1);
+  const dias = seguidos ? `${DIAS[d[0] - 1]} a ${DIAS[d[d.length - 1] - 1]}` : d.map((x) => DIAS[x - 1]).join(", ");
+  return `${dias}, ${cfg.hora_inicio.slice(0, 5)}–${cfg.hora_fim.slice(0, 5)}`;
 }
 
 export function dentroDoHorario(cfg: Config | null, quando: Date): boolean {
@@ -69,6 +91,7 @@ export type Situacao = { chave: "online" | "atraso" | "offline" | "fora" | "agua
 export function situacao(t: Tablet, cfg: Config | null, agora = Date.now()): Situacao {
   if (!t.ativo) return { chave: "desativado", rotulo: "Desativado", cor: "#9aa0a6" };
   if (!t.cadastrado_em) return { chave: "aguardando", rotulo: "Aguardando cadastro", cor: "#4f7cff" };
+  cfg = configDoTablet(t, cfg);
   if (!dentroDoHorario(cfg, new Date(agora))) {
     return { chave: "fora", rotulo: "Fora do expediente", cor: "#9aa0a6" };
   }

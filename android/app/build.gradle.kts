@@ -11,8 +11,8 @@ android {
         applicationId = "br.org.fspss.localizaacs"
         minSdk = 26          // Android 8.0
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         val api = (project.findProperty("TABLET_API_URL") as String?) ?: ""
         buildConfigField("String", "TABLET_API_URL", "\"$api\"")

@@ -21,6 +21,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
@@ -47,6 +48,8 @@ class FotoActivity : AppCompatActivity() {
     private var lente = CameraSelector.LENS_FACING_FRONT
     private var arquivo: File? = null
     private var enviando = false
+    /** true depois que a foto foi enviada ou o pedido foi recusado — não informa duas vezes. */
+    private var finalizado = false
 
     private lateinit var visor: PreviewView
     private lateinit var imagem: ImageView
@@ -55,6 +58,7 @@ class FotoActivity : AppCompatActivity() {
     private lateinit var btnTirar: Button
     private lateinit var btnRefazer: Button
     private lateinit var btnEnviar: Button
+    private lateinit var btnFechar: Button
 
     private val pedirCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) iniciarCamera() else titulo.text = "Sem permissão de câmera. Libere no app Localiza ACS."
@@ -66,12 +70,31 @@ class FotoActivity : AppCompatActivity() {
         comandoId = intent.getStringExtra(EXTRA_COMANDO)
         montarTela()
         if (Permissoes.camera(this)) iniciarCamera() else pedirCamera.launch(Manifest.permission.CAMERA)
+
+        // Voltar = fechar a tela sem tirar a foto
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                recusarEFechar("Fechou a tela sem tirar a foto")
+            }
+        })
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intent.getStringExtra(EXTRA_COMANDO)?.let { comandoId = it }
+        val novo = intent.getStringExtra(EXTRA_COMANDO)
+        if (novo != null && novo != comandoId) {
+            // chegou um pedido novo com a tela aberta: recomeça para ele
+            comandoId = novo
+            finalizado = false
+            if (!enviando) refazer()
+        }
+    }
+
+    /** Apertou Início ou trocou de app: conta como recusa. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!enviando && !finalizado) recusarEFechar("Saiu da tela sem tirar a foto")
     }
 
     /** Qualquer toque na tela para o som de aviso. */
@@ -82,7 +105,24 @@ class FotoActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         AvisoFoto.parar()
+        if (isFinishing && !enviando && !finalizado) recusar("Fechou a tela sem tirar a foto")
         super.onDestroy()
+    }
+
+    /** Informa ao painel que o pedido foi recusado (uma vez só). */
+    private fun recusar(motivo: String) {
+        if (finalizado) return
+        finalizado = true
+        comandoId?.let { Comandos.informar(this, it, "recusado", motivo) }
+        Notificacoes.cancelar(this, Notificacoes.ID_FOTO)
+        AvisoFoto.parar()
+        arquivo?.delete()
+    }
+
+    private fun recusarEFechar(motivo: String) {
+        if (enviando) return   // não interrompe um envio em andamento
+        recusar(motivo)
+        finish()
     }
 
     // -----------------------------------------------------------------
@@ -114,12 +154,13 @@ class FotoActivity : AppCompatActivity() {
             setPadding(dp(12), dp(16), dp(12), dp(16))
         }
 
+        btnFechar = botao("Fechar") { recusarEFechar("Fechou a tela sem tirar a foto") }
         btnTrocar = botao("Trocar câmera") { trocarCamera() }
         btnTirar = botao("TIRAR FOTO") { tirar() }.apply { textSize = 24f }
         btnRefazer = botao("Tirar outra") { refazer() }.apply { visibility = View.GONE }
         btnEnviar = botao("ENVIAR") { enviar() }.apply { textSize = 24f; visibility = View.GONE }
         val margem = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { setMargins(dp(8), 0, dp(8), 0) }
-        listOf(btnTrocar, btnTirar, btnRefazer, btnEnviar).forEach { barra.addView(it, margem) }
+        listOf(btnFechar, btnTrocar, btnTirar, btnRefazer, btnEnviar).forEach { barra.addView(it, margem) }
 
         raiz.addView(visor, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         raiz.addView(imagem, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -237,6 +278,7 @@ class FotoActivity : AppCompatActivity() {
         enviando = true
         btnEnviar.isEnabled = false
         btnRefazer.isEnabled = false
+        btnFechar.isEnabled = false
         titulo.text = "Enviando…"
 
         val campos = mutableMapOf("tirada_em" to f.lastModified().toString())
@@ -257,6 +299,7 @@ class FotoActivity : AppCompatActivity() {
             runOnUiThread {
                 enviando = false
                 if (erro == null) {
+                    finalizado = true
                     Notificacoes.cancelar(this, Notificacoes.ID_FOTO)
                     f.delete()
                     Toast.makeText(this, "Foto enviada. Obrigado!", Toast.LENGTH_LONG).show()
@@ -265,6 +308,7 @@ class FotoActivity : AppCompatActivity() {
                     titulo.text = "Não foi possível enviar: $erro\nVerifique a internet e toque em ENVIAR de novo."
                     btnEnviar.isEnabled = true
                     btnRefazer.isEnabled = true
+                    btnFechar.isEnabled = true
                 }
             }
         }.start()
