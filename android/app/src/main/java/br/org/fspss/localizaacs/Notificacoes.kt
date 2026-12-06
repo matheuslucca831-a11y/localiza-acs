@@ -15,12 +15,14 @@ object Notificacoes {
     const val CANAL_FOTO = "pedido_foto"
     const val CANAL_ALARME = "alarme"
     const val CANAL_AVISOS = "avisos"
+    const val CANAL_ALERTAS = "alertas"
 
     const val ID_RASTREIO = 1
     const val ID_FOTO = 2
     const val ID_ALARME = 3
     const val ID_AVISO = 4
     const val ID_ATUALIZACAO = 5
+    const val ID_GPS = 6
 
     fun criarCanais(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
@@ -45,6 +47,12 @@ object Notificacoes {
         )
         nm.createNotificationChannel(
             NotificationChannel(CANAL_AVISOS, "Avisos", NotificationManager.IMPORTANCE_DEFAULT)
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CANAL_ALERTAS, "Localização desligada", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Aviso quando a localização é desligada durante o expediente"
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
         )
     }
 
@@ -123,6 +131,27 @@ object Notificacoes {
             .setAutoCancel(true)
             .build()
         notificar(ctx, ID_AVISO, n)
+    }
+
+    /** Localização desligada no expediente: aviso fixo até religar. */
+    fun ligarLocalizacao(ctx: Context) {
+        val pi = PendingIntent.getActivity(
+            ctx, ID_GPS,
+            Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = NotificationCompat.Builder(ctx, CANAL_ALERTAS)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("A localização está desligada")
+            .setContentText("Ligue a localização: o expediente está em andamento e a coordenação foi avisada.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText(
+                "Ligue a localização: o expediente está em andamento e a coordenação foi avisada. Toque aqui para ligar."))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .setContentIntent(pi)
+            .setOngoing(true)
+            .build()
+        notificar(ctx, ID_GPS, n)
     }
 
     /** Android pediu confirmação para instalar a atualização. */

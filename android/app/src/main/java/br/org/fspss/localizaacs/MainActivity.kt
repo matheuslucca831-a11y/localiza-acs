@@ -230,7 +230,10 @@ class MainActivity : AppCompatActivity() {
             h.dentro() -> "🟢 Expediente — coletando localização"
             else -> "⚪ Fora do expediente — localização pausada"
         }
-        linhas += "Pontos aguardando envio: ${FilaPontos.get(this).total()}"
+        val fila = FilaPontos.get(this)
+        val semNet = fila.totalSemInternet()
+        linhas += "Pontos aguardando envio: ${fila.total()}" + if (semNet > 0) " ($semNet guardados sem internet)" else ""
+        linhas += "Modo protegido: " + if (DonoDoAparelho.ativo(this)) "ativo (localização travada)" else "não ativado"
         val ok = prefs.ultimoEnvioOk
         linhas += "Último envio: " + if (ok == 0L) "nenhum ainda" else hora(ok)
         prefs.ultimoErro?.let { linhas += "Último erro: $it" }

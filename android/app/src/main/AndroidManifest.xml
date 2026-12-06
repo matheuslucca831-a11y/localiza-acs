@@ -60,6 +60,19 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
+        <!-- Modo protegido (dono do aparelho): ativado por adb, veja o LEIAME -->
+        <receiver
+            android:name=".AdminReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".AtualizacaoReceiver"
             android:exported="false" />

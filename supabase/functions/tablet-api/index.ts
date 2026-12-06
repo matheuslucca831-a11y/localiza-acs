@@ -187,7 +187,9 @@ async function registrar(corpo: Record<string, unknown>) {
 // ---------------------------------------------------------------------
 // sincronizar: recebe lote de pontos, devolve comandos pendentes
 // ---------------------------------------------------------------------
-type PontoBruto = { t?: number; lat?: number; lng?: number; acc?: number; alt?: number; vel?: number; dir?: number };
+type PontoBruto = { t?: number; lat?: number; lng?: number; acc?: number; alt?: number; vel?: number; dir?: number; off?: boolean };
+type EventoBruto = { t?: number; tipo?: string; detalhe?: string };
+const TIPOS_EVENTO = ["gps_desligado", "gps_ligado", "sem_internet", "internet_voltou", "permissao_removida", "app_iniciado"];
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
@@ -217,10 +219,27 @@ async function sincronizar(req: Request, corpo: Record<string, unknown>) {
       velocidade: num(p.vel),
       direcao: num(p.dir),
       capturado_em: new Date(p.t!).toISOString(),
+      sem_internet: p.off === true,
     }));
 
   if (pontos.length) {
     const { error } = await sb.from("localizacoes").insert(pontos);
+    if (error) throw error;
+  }
+
+  // eventos (localização desligada, internet caiu...), só os do expediente
+  const eventos = ((Array.isArray(corpo.eventos) ? corpo.eventos : []) as EventoBruto[])
+    .slice(0, 200)
+    .filter((e) => num(e.t) !== null && e.t! <= limiteFuturo && TIPOS_EVENTO.includes(String(e.tipo)))
+    .filter((e) => dentroDoHorario(cfg, new Date(e.t!)))
+    .map((e) => ({
+      tablet_id: tablet.id,
+      tipo: String(e.tipo),
+      detalhe: e.detalhe ? String(e.detalhe).slice(0, 200) : null,
+      quando: new Date(e.t!).toISOString(),
+    }));
+  if (eventos.length) {
+    const { error } = await sb.from("eventos_tablet").insert(eventos);
     if (error) throw error;
   }
 
@@ -231,6 +250,7 @@ async function sincronizar(req: Request, corpo: Record<string, unknown>) {
     carregando: typeof corpo.carregando === "boolean" ? corpo.carregando : null,
     gps_ativo: typeof corpo.gps_ativo === "boolean" ? corpo.gps_ativo : null,
     pontos_na_fila: num(corpo.fila),
+    protegido: typeof corpo.protegido === "boolean" ? corpo.protegido : null,
     versao_app: corpo.versao ? String(corpo.versao).slice(0, 30) : undefined,
   };
   const maisRecente = pontos.reduce<typeof pontos[number] | null>(

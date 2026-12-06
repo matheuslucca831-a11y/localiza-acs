@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.HandlerThread
@@ -69,11 +71,18 @@ class RastreioService : Service() {
     @Volatile private var ultimaSync = 0L
     private var chaveNotificacao: String? = null
 
+    // estados anteriores, para registrar só as mudanças (null = ainda não observado)
+    private var tinhaGps: Boolean? = null
+    private var tinhaInternet: Boolean? = null
+    /** O último envio falhou por falta de conexão (conta como "sem internet") */
+    @Volatile private var envioFalhou = false
+
     private val callback = object : LocationCallback() {
         override fun onLocationResult(r: LocationResult) {
             val dentro = prefs.horario().dentro()
+            val semInternet = semConexao()
             for (l in r.locations) {
-                if (dentro) fila.adicionar(l)
+                if (dentro) fila.adicionar(l, semInternet)
                 prefs.salvarUltimaPosicao(l)
             }
         }
@@ -101,6 +110,9 @@ class RastreioService : Service() {
         Notificacoes.criarCanais(this)
         thread = HandlerThread("rastreio").also { it.start() }
         handler = Handler(thread.looper)
+        DonoDoAparelho.aplicar(this)
+        // o app (re)começou no expediente: mostra no painel quando o tablet foi ligado/reiniciado
+        if (prefs.cadastrado && prefs.horario().dentro()) fila.evento("app_iniciado")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -153,9 +165,13 @@ class RastreioService : Service() {
         if (dentro) {
             ligarGps(h)
             segurarCpu(h)
+            vigiarGpsEInternet()
         } else {
             desligarGps()
             soltarCpu()
+            tinhaGps = null
+            tinhaInternet = null
+            Notificacoes.cancelar(this, Notificacoes.ID_GPS)
         }
 
         Atualizador.talvezVerificar(this)
@@ -166,10 +182,38 @@ class RastreioService : Service() {
         return if (dentro) h.intervaloSeg * 1000L else CICLO_FORA_MS
     }
 
+    /** Registra (para o painel) quando a localização é desligada/religada e quando a internet cai/volta. */
+    private fun vigiarGpsEInternet() {
+        val gps = Permissoes.gpsLigado(this)
+        if (gps != tinhaGps) {
+            if (tinhaGps != null || !gps) fila.evento(if (gps) "gps_ligado" else "gps_desligado")
+            tinhaGps = gps
+            if (gps) Notificacoes.cancelar(this, Notificacoes.ID_GPS) else Notificacoes.ligarLocalizacao(this)
+        }
+        if (!gps) DonoDoAparelho.religarLocalizacao(this)   // no modo protegido, religa sozinho
+
+        val internet = !semConexao()
+        if (internet != tinhaInternet) {
+            if (tinhaInternet != null || !internet) fila.evento(if (internet) "internet_voltou" else "sem_internet")
+            if (internet && tinhaInternet == false) ultimaSync = 0L   // voltou: envia o que ficou guardado agora
+            tinhaInternet = internet
+        }
+    }
+
+    private fun semConexao(): Boolean {
+        if (envioFalhou) return true
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return true
+        return !(caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+    }
+
     @SuppressLint("MissingPermission")
     private fun ligarGps(h: Horario) {
         if (gpsIntervalo == h.intervaloSeg) return
         if (!Permissoes.localizacaoOk(this)) {
+            fila.evento("permissao_removida")
+            sincronizar()
             stopSelf()
             return
         }
@@ -218,10 +262,12 @@ class RastreioService : Service() {
         rede.execute {
             try {
                 enviarTudo()
+                envioFalhou = false
             } catch (e: Api.ErroApi) {
                 prefs.ultimoErro = e.message
                 if (e.codigo == 401) handler.post { descadastrado() }
             } catch (e: Exception) {
+                envioFalhou = true
                 prefs.ultimoErro = "Sem conexão (${e.javaClass.simpleName})"
             } finally {
                 sincronizando.set(false)
@@ -236,10 +282,13 @@ class RastreioService : Service() {
         var voltas = 0
         do {
             val lote = fila.lote(300)
+            val eventos = fila.loteEventos()
             val (bateria, carregando) = lerBateria()
             val corpo = JSONObject()
                 .put("acao", "sincronizar")
-                .put("pontos", lote.pontos)
+                .put("pontos", lote.itens)
+                .put("eventos", eventos.itens)
+                .put("protegido", DonoDoAparelho.ativo(this))
                 .put("bateria", if (bateria >= 0) bateria else JSONObject.NULL)
                 .put("carregando", carregando)
                 .put("gps_ativo", Permissoes.gpsLigado(this))
@@ -248,6 +297,7 @@ class RastreioService : Service() {
 
             val resposta = Api.postJson(corpo, token)
             fila.removerAte(lote.ultimoId)
+            fila.removerEventosAte(eventos.ultimoId)
 
             resposta.optJSONObject("config")?.let { prefs.configJson = it.toString() }
             Comandos.executar(this, resposta.optJSONArray("comandos"))

@@ -88,6 +88,29 @@ Para publicar, suba a pasta `painel` na Vercel com as mesmas duas variáveis de 
   - no tablet, o item **Instalar atualizações automáticas** liberado;
   - o repositório **público**, porque o tablet baixa sem login.
 
+## Sem internet, localização desligada e modo protegido
+
+- **Sem internet:** o app continua gravando os pontos no tablet (até 7 dias) e envia tudo quando a conexão volta.
+  Cada ponto vai marcado como *guardado sem internet*, e o painel mostra esses trechos e o aviso "Sem internet de hh:mm a hh:mm".
+- **Localização desligada no expediente:** o app registra a hora em que foi desligada e religada, avisa o painel
+  e deixa uma notificação fixa no tablet pedindo para religar.
+- **Impedir que desliguem (modo protegido):** um app comum não consegue travar a localização nem os dados móveis.
+  Para isso o app precisa ser o **dono do aparelho** (*device owner*):
+  1. Faça backup e **resete o tablet** (Configurações → Sistema → Redefinir). Na configuração inicial, **não** adicione conta Google.
+  2. Ative as Opções do desenvolvedor e a Depuração USB, ligue o tablet no computador.
+  3. Instale o APK e rode:
+     ```
+     adb install LocalizaACS.apk
+     adb shell dpm set-device-owner br.org.fspss.localizaacs/.AdminReceiver
+     ```
+  4. Depois disso pode adicionar a conta Google e os outros apps normalmente.
+
+  No modo protegido o app: mantém a localização sempre ligada (religa sozinho no Android 11+), bloqueia o modo avião,
+  as configurações de rede móvel e a mudança de data/hora, impede a desinstalação e libera sozinho as permissões.
+  **Limite:** em alguns modelos o atalho de dados móveis do painel rápido continua funcionando; nesse caso o
+  tablet fica sem internet, mas os pontos continuam sendo guardados e sobem depois.
+  Para tirar o modo protegido de um tablet, é preciso resetar o aparelho.
+
 ## Limitações do protótipo / próximos passos
 
 - **Bateria:** GPS em alta precisão a cada 30 s gasta bastante. Teste um dia inteiro num tablet.
