@@ -295,7 +295,7 @@ class RastreioService : Service() {
                 .put("fila", fila.total())
                 .put("versao", BuildConfig.VERSION_NAME)
 
-            val resposta = Api.postJson(corpo, token)
+            val resposta = Api.sincronizar(corpo, token)
             fila.removerAte(lote.ultimoId)
             fila.removerEventosAte(eventos.ultimoId)
 

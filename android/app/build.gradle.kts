@@ -22,6 +22,10 @@ android {
 
         val api = (project.findProperty("TABLET_API_URL") as String?) ?: ""
         buildConfigField("String", "TABLET_API_URL", "\"$api\"")
+        // envio periódico vai direto para a função do banco (sem custo por chamada)
+        buildConfigField("String", "SUPABASE_URL", "\"${api.substringBefore("/functions/")}\"")
+        val chavePublica = (project.findProperty("SUPABASE_PUBLISHABLE_KEY") as String?) ?: ""
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"$chavePublica\"")
 
         val atualizacao = (project.findProperty("ATUALIZACAO_URL") as String?) ?: ""
         buildConfigField("String", "ATUALIZACAO_URL", "\"$atualizacao\"")

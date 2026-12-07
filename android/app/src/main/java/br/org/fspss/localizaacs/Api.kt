@@ -6,9 +6,54 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Chamadas HTTP para a Edge Function tablet-api. Sempre chamar fora da main thread. */
+/**
+ * Chamadas HTTP do tablet. Sempre chamar fora da main thread.
+ *  - envio periódico: função do banco tablet_sincronizar (não é cobrada por chamada);
+ *    se ela ainda não existir no servidor, usa a Edge Function, como antes;
+ *  - cadastro, fotos e status de pedido: Edge Function tablet-api.
+ */
 object Api {
     class ErroApi(val codigo: Int, mensagem: String) : Exception(mensagem)
+
+    /** Até quando não tentar a função do banco (ex.: ainda não foi criada no servidor). */
+    @Volatile private var bancoIndisponivelAte = 0L
+
+    fun sincronizar(corpo: JSONObject, token: String): JSONObject {
+        val base = BuildConfig.SUPABASE_URL
+        val chave = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+        if (base.startsWith("https://") && chave.isNotBlank() && System.currentTimeMillis() >= bancoIndisponivelAte) {
+            val (codigo, resposta) = postRpc(base, chave, "tablet_sincronizar",
+                JSONObject().put("p_token", token).put("p_dados", corpo))
+            if (codigo in 200..299) {
+                if (resposta.optString("erro") == "nao_autorizado") throw ErroApi(401, "Tablet não autorizado.")
+                if (resposta.optBoolean("ok")) return resposta
+            }
+            // função inexistente (404), chave recusada etc.: volta para a Edge Function por 30 min
+            bancoIndisponivelAte = System.currentTimeMillis() + 30 * 60_000L
+        }
+        return postJson(corpo, token)
+    }
+
+    private fun postRpc(base: String, chave: String, funcao: String, corpo: JSONObject): Pair<Int, JSONObject> {
+        val c = URL("${base.trimEnd('/')}/rest/v1/rpc/$funcao").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"
+        c.connectTimeout = 15_000
+        c.readTimeout = 30_000
+        c.doOutput = true
+        c.useCaches = false
+        c.setRequestProperty("apikey", chave)
+        c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        try {
+            c.outputStream.use { it.write(corpo.toString().toByteArray(Charsets.UTF_8)) }
+            val codigo = c.responseCode
+            val stream = if (codigo in 200..299) c.inputStream else c.errorStream
+            val texto = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            val json = try { JSONObject(texto) } catch (e: Exception) { JSONObject() }
+            return codigo to json
+        } finally {
+            c.disconnect()
+        }
+    }
 
     private fun abrir(token: String?): HttpURLConnection {
         val c = URL(BuildConfig.TABLET_API_URL).openConnection() as HttpURLConnection

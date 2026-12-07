@@ -142,6 +142,16 @@ Para atualizar um projeto que já roda:
 - No cadastro do tablet, a unidade é escolhida da lista (digite e escolha). O mapa mostra as unidades
   (botão **Unidades**) e o detalhe do tablet mostra a que distância o ACS está da unidade dele.
 
+## Envio pelo banco (custo fixo)
+
+- O envio periódico do tablet (pontos, ocorrências, bateria e pedidos) vai direto para a função do banco
+  `tablet_sincronizar` (migration `20261207000000_sincronizar_pelo_banco.sql`). O Supabase não cobra essas chamadas
+  por unidade, ao contrário da Edge Function.
+- A função confere o token do tablet, aplica o expediente e grava tudo do mesmo jeito que a Edge Function.
+  Só o papel público (chave publishable) pode chamá-la, e sem o token de um tablet ativo ela não faz nada.
+- Cadastro do tablet, fotos e status de pedido continuam na Edge Function `tablet-api` (são poucas chamadas).
+- Se a função ainda não existir no servidor, o app usa a Edge Function como antes e tenta de novo depois de 30 min.
+
 ## Limitações do protótipo / próximos passos
 
 - **Bateria:** GPS em alta precisão a cada 30 s gasta bastante. Teste um dia inteiro num tablet.
