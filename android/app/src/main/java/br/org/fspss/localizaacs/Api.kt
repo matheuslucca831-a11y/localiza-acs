@@ -34,6 +34,27 @@ object Api {
         return postJson(corpo, token)
     }
 
+    /**
+     * Cadastro: função do banco tablet_registrar (com limite de tentativas por IP).
+     * Se ela ainda não existir no servidor, usa a Edge Function.
+     */
+    fun registrar(codigo: String, versao: String, modelo: String): JSONObject {
+        val base = BuildConfig.SUPABASE_URL
+        val chave = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+        if (base.startsWith("https://") && chave.isNotBlank()) {
+            val (http, r) = postRpc(base, chave, "tablet_registrar",
+                JSONObject().put("p_codigo", codigo).put("p_versao", versao).put("p_modelo", modelo))
+            if (http in 200..299) {
+                if (r.has("erro")) throw ErroApi(400, r.optString("erro"))
+                if (r.has("token")) return r
+            }
+        }
+        return postJson(
+            JSONObject().put("acao", "registrar").put("codigo", codigo).put("versao", versao).put("modelo", modelo),
+            null,
+        )
+    }
+
     private fun postRpc(base: String, chave: String, funcao: String, corpo: JSONObject): Pair<Int, JSONObject> {
         val c = URL("${base.trimEnd('/')}/rest/v1/rpc/$funcao").openConnection() as HttpURLConnection
         c.requestMethod = "POST"

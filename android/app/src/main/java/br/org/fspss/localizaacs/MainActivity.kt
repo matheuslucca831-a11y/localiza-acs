@@ -135,20 +135,20 @@ class MainActivity : AppCompatActivity() {
         c.addView(espaco(14))
         c.addView(texto("Cadastrar este tablet", 22f, Cor.TINTA, negrito = true))
         c.addView(espaco(6))
-        c.addView(texto("Digite o código de 6 caracteres que a coordenação vê no painel, em Tablets.", 16f, Cor.CINZA))
+        c.addView(texto("Digite o código de 8 caracteres que a coordenação vê no painel, em Tablets.", 16f, Cor.CINZA))
         c.addView(espaco(18))
 
         val campo = EditText(this).apply {
-            hint = "K7M2QX"
+            hint = "K7M2-QX9P"
             setHintTextColor(Cor.CINZA_CLARO)
             setTextColor(Cor.TINTA)
-            textSize = 30f
+            textSize = 28f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            letterSpacing = 0.25f
+            letterSpacing = 0.15f
             gravity = Gravity.CENTER
             background = fundo(Cor.FUNDO, 16, Cor.LINHA)
             setPadding(dp(16), dp(16), dp(16), dp(16))
-            filters = arrayOf(InputFilter.AllCaps(), InputFilter.LengthFilter(6))
+            filters = arrayOf(InputFilter.AllCaps(), InputFilter.LengthFilter(9))
             inputType = InputType.TYPE_CLASS_TEXT or
                 InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -176,19 +176,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun cadastrar(codigo: String, msg: TextView, btn: Button) {
-        if (codigo.trim().length != 6) return mensagem(msg, "O código tem 6 caracteres.", Cor.VERMELHO)
+        val limpo = codigo.uppercase().filter { it.isLetterOrDigit() }
+        if (limpo.length != 8) return mensagem(msg, "O código tem 8 letras/números (ex.: K7M2-QX9P).", Cor.VERMELHO)
         btn.isEnabled = false
         mensagem(msg, "Cadastrando…", Cor.CINZA)
         Thread {
             try {
-                val r = Api.postJson(
-                    JSONObject()
-                        .put("acao", "registrar")
-                        .put("codigo", codigo.trim())
-                        .put("versao", BuildConfig.VERSION_NAME)
-                        .put("modelo", "${Build.MANUFACTURER} ${Build.MODEL}"),
-                    null,
-                )
+                val r = Api.registrar(limpo, BuildConfig.VERSION_NAME, "${Build.MANUFACTURER} ${Build.MODEL}")
                 val t = r.getJSONObject("tablet")
                 prefs.token = r.getString("token")
                 prefs.nomeAcs = textoOuNull(t, "nome_acs")

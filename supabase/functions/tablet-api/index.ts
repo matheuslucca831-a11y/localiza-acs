@@ -5,7 +5,7 @@
 // (o tablet se autentica com o próprio token no header x-tablet-token)
 //
 // Ações (POST JSON, campo "acao"):
-//   registrar       { codigo, versao?, modelo? }           -> { token, tablet, config }
+//   registrar       { codigo, versao?, modelo? }           -> { token, tablet, config }  (regra no banco)
 //   sincronizar     { pontos[], bateria?, carregando?, ... } -> { comandos[], config, dentro_horario }
 //   status_comando  { comando_id, status, detalhe? }
 // Foto (POST multipart/form-data): foto, comando_id?, lat?, lng?, precisao?, tirada_em?
@@ -49,12 +49,6 @@ function hex(bytes: Uint8Array) {
 async function sha256(texto: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
   return hex(new Uint8Array(d));
-}
-
-function novoToken() {
-  const b = new Uint8Array(32);
-  crypto.getRandomValues(b);
-  return hex(b);
 }
 
 // ---------------------------------------------------------------------
@@ -144,44 +138,25 @@ async function autenticar(req: Request): Promise<Tablet | null> {
 }
 
 // ---------------------------------------------------------------------
-// registrar: troca o código de 6 caracteres por um token
+// registrar: troca o código de 8 caracteres por um token.
+// A regra (limite de tentativas por IP, pausa geral, auditoria) fica no banco:
+// public.registrar_tablet_interno — a mesma usada pelo app via tablet_registrar.
 // ---------------------------------------------------------------------
-async function registrar(corpo: Record<string, unknown>) {
-  const codigo = String(corpo.codigo ?? "").trim().toUpperCase();
-  if (!/^[A-Z0-9]{6}$/.test(codigo)) return json({ erro: "Código inválido. São 6 letras/números." }, 400);
+function ipDe(req: Request) {
+  return req.headers.get("cf-connecting-ip") ?? (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
+}
 
-  const { data: t } = await sb
-    .from("tablets")
-    .select("id, nome_acs, unidade, ativo, codigo_expira_em, exp_inicio, exp_fim, exp_dias")
-    .eq("codigo_cadastro", codigo)
-    .maybeSingle();
-
-  if (!t || !t.ativo) return json({ erro: "Código não encontrado ou já usado." }, 404);
-  if (t.codigo_expira_em && new Date(t.codigo_expira_em) < new Date()) {
-    return json({ erro: "Código vencido. Gere um novo no painel." }, 410);
-  }
-
-  const token = novoToken();
-  const agora = new Date().toISOString();
-  const { error } = await sb
-    .from("tablets")
-    .update({
-      token_hash: await sha256(token),
-      codigo_cadastro: null,
-      codigo_expira_em: null,
-      cadastrado_em: agora,
-      ultimo_contato: agora,
-      versao_app: corpo.versao ? String(corpo.versao).slice(0, 30) : null,
-      modelo: corpo.modelo ? String(corpo.modelo).slice(0, 80) : null,
-    })
-    .eq("id", t.id);
-  if (error) throw error;
-
-  return json({
-    token,
-    tablet: { id: t.id, nome_acs: t.nome_acs, unidade: t.unidade },
-    config: await configDoTablet(t),
+async function registrar(req: Request, corpo: Record<string, unknown>) {
+  const { data, error } = await sb.rpc("registrar_tablet_interno", {
+    p_codigo: String(corpo.codigo ?? "").slice(0, 40),
+    p_versao: corpo.versao ? String(corpo.versao).slice(0, 30) : null,
+    p_modelo: corpo.modelo ? String(corpo.modelo).slice(0, 80) : null,
+    p_ip: ipDe(req),
   });
+  if (error) throw error;
+  const r = data as { erro?: string; motivo?: string };
+  if (r?.erro) return json({ erro: r.erro }, r.motivo === "codigo" ? 404 : 429);
+  return json(r);
 }
 
 // ---------------------------------------------------------------------
@@ -429,7 +404,7 @@ Deno.serve(async (req) => {
     const corpo = await req.json().catch(() => ({}));
     switch (corpo.acao) {
       case "registrar":
-        return await registrar(corpo);
+        return await registrar(req, corpo);
       case "sincronizar":
         return await sincronizar(req, corpo);
       case "status_comando":

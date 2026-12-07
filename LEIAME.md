@@ -152,6 +152,17 @@ Para atualizar um projeto que já roda:
 - Cadastro do tablet, fotos e status de pedido continuam na Edge Function `tablet-api` (são poucas chamadas).
 - Se a função ainda não existir no servidor, o app usa a Edge Function como antes e tenta de novo depois de 30 min.
 
+## Cadastro protegido
+
+- Código de cadastro com **8 caracteres** (ex.: `K7M2-QX9P`), válido por **no máximo 24 h** e de uso único
+  (o banco corta qualquer validade maior e recusa códigos de outro tamanho).
+- Cada endereço de internet pode errar o código **5 vezes em 15 min**; depois fica bloqueado até passar o tempo.
+- Com **300 erros em 15 min** no total (ataque de muitos endereços), o cadastro pausa para todos por alguns minutos.
+  A partir de 30 erros em 15 min, aparece "Muitas tentativas de cadastro erradas" na auditoria.
+- Os endereços ficam guardados só como hash (não dá para saber qual era) e são apagados depois de 1 dia.
+- O app cadastra pela função do banco `tablet_registrar`; a Edge Function usa a mesma regra
+  (`registrar_tablet_interno`). Cada ativação aparece na auditoria como "Tablet ativado no aparelho".
+
 ## Guarda dos dados e resumo mensal
 
 | Dado | Prazo | Como é apagado |

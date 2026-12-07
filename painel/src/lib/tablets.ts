@@ -212,12 +212,16 @@ export function situacao(t: Tablet, padrao: Config | null, agora = Date.now()): 
 // ---------------------------------------------------------------- outros
 
 /** Código de cadastro de 6 caracteres sem letras/números ambíguos (0/O, 1/I) */
+/** Código de cadastro: 8 caracteres sem letras/números que se confundem (I, O, 0, 1) */
 export function gerarCodigo() {
   const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const bytes = new Uint8Array(6);
+  const bytes = new Uint8Array(8);
   crypto.getRandomValues(bytes);
   return [...bytes].map((b) => alfabeto[b % alfabeto.length]).join('');
 }
+
+/** "K7M2QX9P" -> "K7M2-QX9P" (mais fácil de ler e digitar) */
+export const formatarCodigo = (c: string | null | undefined) => (c && c.length === 8 ? `${c.slice(0, 4)}-${c.slice(4)}` : c ?? '');
 
 /** Início do dia de hoje no fuso do expediente, em ISO */
 export function inicioDeHoje(fuso = 'America/Sao_Paulo') {

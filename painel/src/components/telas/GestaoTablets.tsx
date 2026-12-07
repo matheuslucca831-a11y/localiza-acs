@@ -5,7 +5,7 @@ import { KeyRound, Pencil, Plus, Power, ShieldCheck, Tablet as IconeTablet } fro
 import { createClient } from '@/lib/supabase/client';
 import { dataHoraBR, mensagemErro, normalizar } from '@/lib/formato';
 import {
-  COLUNAS_TABLET, COLUNAS_UNIDADE, configDoTablet, descreverExpediente, gerarCodigo, temExpedienteProprio, type Config, type Tablet,
+  COLUNAS_TABLET, COLUNAS_UNIDADE, configDoTablet, descreverExpediente, formatarCodigo, gerarCodigo, temExpedienteProprio, type Config, type Tablet,
   type Unidade,
 } from '@/lib/tablets';
 import Escolha from '@/components/Escolha';
@@ -14,7 +14,7 @@ import { mostrarRecado } from '@/components/Recado';
 import DiasSemana from '@/components/admin/DiasSemana';
 import { Aviso, Botao, Cabecalho, Campo, CampoBusca, Selo, TabelaWrap, inputCls, tdCls, thCls } from '@/components/ui';
 
-const VALIDADE_CODIGO_H = 48;
+const VALIDADE_CODIGO_H = 24;
 
 type Expediente = { proprio: boolean; inicio: string; fim: string; dias: number[] };
 type Formulario = { id: string | null; nome: string; unidadeId: string; microarea: string; patrimonio: string; exp: Expediente };
@@ -99,7 +99,7 @@ export default function GestaoTablets() {
       {codigo && (
         <div className="dock-card border-electric-cobalt/30 bg-lavender-mist p-5 sm:p-6">
           <p className="text-sm text-mid-graphite">Código de cadastro de <b>{codigo.nome}</b>. Digite no app do tablet:</p>
-          <p className="my-2 font-mono text-4xl font-bold tracking-[0.3em] text-electric-cobalt">{codigo.codigo}</p>
+          <p className="my-2 font-mono text-4xl font-bold tracking-[0.2em] text-electric-cobalt">{formatarCodigo(codigo.codigo)}</p>
           <p className="text-xs text-slate-gray">Vale por {VALIDADE_CODIGO_H} horas e só pode ser usado uma vez.</p>
           <Botao variante="discreto" className="mt-2" onClick={() => setCodigo(null)}>Fechar</Botao>
         </div>
@@ -152,7 +152,7 @@ export default function GestaoTablets() {
                     </div>
                   ) : t.codigo_cadastro ? (
                     <div>
-                      <span className="font-mono font-bold tracking-widest text-electric-cobalt">{t.codigo_cadastro}</span>
+                      <span className="font-mono font-bold tracking-widest text-electric-cobalt">{formatarCodigo(t.codigo_cadastro)}</span>
                       <p className="text-xs text-slate-gray">vale até {dataHoraBR(t.codigo_expira_em)}</p>
                     </div>
                   ) : <Selo texto="Sem código" tom="atencao" />}
