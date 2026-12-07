@@ -3,14 +3,28 @@ package br.org.fspss.localizaacs
 import android.Manifest
 import android.app.admin.DeviceAdminReceiver
 import android.app.admin.DevicePolicyManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.UserManager
 import android.util.Log
 
 /** Receptor exigido pelo Android para o app poder ser "dono do aparelho" (device owner). */
 class AdminReceiver : DeviceAdminReceiver()
+
+/**
+ * Sai do modo protegido sem resetar o aparelho. Só pode ser chamado pelo computador, via adb
+ * (o receptor exige a permissão DUMP, que só o shell do adb tem):
+ *   adb shell am broadcast -a br.org.fspss.localizaacs.SAIR_MODO_PROTEGIDO -n br.org.fspss.localizaacs/.SairModoProtegidoReceiver
+ */
+class SairModoProtegidoReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val ok = DonoDoAparelho.sair(ctx)
+        resultData = if (ok) "Modo protegido desativado" else "O app não estava no modo protegido"
+    }
+}
 
 /**
  * Modo protegido: só funciona quando o app foi instalado como dono do aparelho
@@ -23,6 +37,33 @@ class AdminReceiver : DeviceAdminReceiver()
  */
 object DonoDoAparelho {
     private const val TAG = "DonoDoAparelho"
+
+    private val RESTRICOES = listOf(
+        UserManager.DISALLOW_CONFIG_LOCATION,
+        UserManager.DISALLOW_CONFIG_MOBILE_NETWORKS,
+        UserManager.DISALLOW_CONFIG_DATE_TIME,
+        UserManager.DISALLOW_SAFE_BOOT,
+        UserManager.DISALLOW_AIRPLANE_MODE,
+    )
+
+    /** Tira todas as travas e deixa de ser dono do aparelho. Devolve false se não estava ativo. */
+    @Suppress("DEPRECATION")
+    fun sair(ctx: Context): Boolean {
+        if (!ativo(ctx)) return false
+        val dpm = dpm(ctx) ?: return false
+        val adm = admin(ctx)
+        for (r in RESTRICOES) {
+            try { dpm.clearUserRestriction(adm, r) } catch (e: Exception) { Log.w(TAG, "liberar $r", e) }
+        }
+        try { dpm.setUninstallBlocked(adm, ctx.packageName, false) } catch (e: Exception) { Log.w(TAG, "desinstalação", e) }
+        return try {
+            dpm.clearDeviceOwnerApp(ctx.packageName)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "sair do modo protegido", e)
+            false
+        }
+    }
 
     private fun dpm(ctx: Context) = ctx.getSystemService(DevicePolicyManager::class.java)
     private fun admin(ctx: Context) = ComponentName(ctx, AdminReceiver::class.java)

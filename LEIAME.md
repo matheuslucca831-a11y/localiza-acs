@@ -126,7 +126,11 @@ Para atualizar um projeto que já roda:
   as configurações de rede móvel e a mudança de data/hora, impede a desinstalação e libera sozinho as permissões.
   **Limite:** em alguns modelos o atalho de dados móveis do painel rápido continua funcionando; nesse caso o
   tablet fica sem internet, mas os pontos continuam sendo guardados e sobem depois.
-  Para tirar o modo protegido de um tablet, é preciso resetar o aparelho.
+  Para tirar o modo protegido (com o aparelho ligado no computador):
+  ```
+  adb shell am broadcast -a br.org.fspss.localizaacs.SAIR_MODO_PROTEGIDO -n br.org.fspss.localizaacs/.SairModoProtegidoReceiver
+  ```
+  Esse comando só funciona pelo computador (adb); o ACS não consegue fazer isso pelo tablet.
 
 ## Unidades de saúde
 

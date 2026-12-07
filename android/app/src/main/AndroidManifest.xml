@@ -73,6 +73,16 @@
             </intent-filter>
         </receiver>
 
+        <!-- Saída do modo protegido: só o adb (shell) tem a permissão DUMP -->
+        <receiver
+            android:name=".SairModoProtegidoReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="br.org.fspss.localizaacs.SAIR_MODO_PROTEGIDO" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".AtualizacaoReceiver"
             android:exported="false" />
