@@ -19,6 +19,8 @@ const Mapa = dynamic(() => import('./Mapa'), {
 type Filtro = 'todos' | 'online' | 'alerta' | 'fora';
 const FILTROS: [Filtro, string][] = [['todos', 'Todos'], ['online', 'Online'], ['alerta', 'Com alerta'], ['fora', 'Fora do horário']];
 const ALERTA: ChaveSituacao[] = ['sem_gps', 'atraso', 'offline'];
+/** De quanto em quanto tempo o mapa busca as posições */
+const INTERVALO_MAPA_MS = 20_000;
 
 export default function TelaMapa() {
   const supabase = useMemo(() => createClient(), []);
@@ -40,32 +42,40 @@ export default function TelaMapa() {
     return () => clearInterval(t);
   }, []);
 
-  // carga inicial + tempo real
+  // carga inicial + atualização a cada 20 s.
+  // O mapa pergunta ao banco em vez de "escutar" (tempo real): consultas não são cobradas por unidade no Supabase,
+  // então o número de telas abertas não pesa no plano. Com a aba escondida, para de perguntar.
   useEffect(() => {
-    supabase.from('tablets').select(COLUNAS_TABLET).eq('ativo', true).order('nome_acs')
-      .then(({ data, error }) => {
-        setTablets((data as unknown as Tablet[]) ?? []);
-        if (error) setErro(mensagemErro(error));
-      });
-    supabase.from('config').select('hora_inicio, hora_fim, dias, intervalo_seg, fuso').eq('id', 1).maybeSingle()
-      .then(({ data }) => setPadrao((data as Config) ?? null));
-    supabase.from('unidades').select(COLUNAS_UNIDADE).eq('ativa', true).order('nome')
-      .then(({ data }) => setUnidades((data as Unidade[]) ?? []));
+    let vivo = true;
+    let ocupado = false;
 
-    const canal = supabase.channel('mapa-tablets')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tablets' }, (p) => {
-        if (p.eventType === 'DELETE') {
-          setTablets((ts) => (ts ?? []).filter((t) => t.id !== (p.old as { id: string }).id));
-          return;
-        }
-        const novo = p.new as Tablet;
-        setTablets((ts) => {
-          const resto = (ts ?? []).filter((t) => t.id !== novo.id);
-          return novo.ativo ? [...resto, novo].sort((a, b) => a.nome_acs.localeCompare(b.nome_acs, 'pt-BR')) : resto;
-        });
-      })
-      .subscribe();
-    return () => { supabase.removeChannel(canal); };
+    async function buscarTablets() {
+      if (ocupado) return;
+      ocupado = true;
+      const { data, error } = await supabase.from('tablets').select(COLUNAS_TABLET).eq('ativo', true).order('nome_acs');
+      ocupado = false;
+      if (!vivo) return;
+      if (error) { setErro(mensagemErro(error)); return; }
+      setErro(null);
+      setTablets((data as unknown as Tablet[]) ?? []);
+    }
+
+    buscarTablets();
+    supabase.from('config').select('hora_inicio, hora_fim, dias, intervalo_seg, fuso').eq('id', 1).maybeSingle()
+      .then(({ data }) => vivo && setPadrao((data as Config) ?? null));
+    supabase.from('unidades').select(COLUNAS_UNIDADE).eq('ativa', true).order('nome')
+      .then(({ data }) => vivo && setUnidades((data as Unidade[]) ?? []));
+
+    const relogio = setInterval(() => {
+      if (document.visibilityState === 'visible') buscarTablets();
+    }, INTERVALO_MAPA_MS);
+    const aoVoltar = () => { if (document.visibilityState === 'visible') buscarTablets(); };
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => {
+      vivo = false;
+      clearInterval(relogio);
+      document.removeEventListener('visibilitychange', aoVoltar);
+    };
   }, [supabase]);
 
   const selecionado = tablets?.find((t) => t.id === selecionadoId) ?? null;
