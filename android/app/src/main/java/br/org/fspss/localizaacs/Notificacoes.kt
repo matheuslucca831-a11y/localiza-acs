@@ -65,7 +65,7 @@ object Notificacoes {
 
     fun rastreio(ctx: Context, dentro: Boolean, h: Horario): Notification =
         NotificationCompat.Builder(ctx, CANAL_RASTREIO)
-            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            .setSmallIcon(R.drawable.ic_pin)
             .setContentTitle(if (dentro) "Localização de trabalho ativa" else "Fora do expediente")
             .setContentText(
                 if (dentro) "Enviando a localização a cada ${h.intervaloSeg} s durante o expediente."
@@ -108,7 +108,7 @@ object Notificacoes {
             ctx, ID_ALARME, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(ctx, CANAL_ALARME)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_sino)
             .setContentTitle("ALARME — este tablet está tocando")
             .setContentText("Toque aqui para parar.")
             .setPriority(NotificationCompat.PRIORITY_MAX)

@@ -40,7 +40,7 @@ class FotoActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_COMANDO = "comando_id"
-        private const val TEXTO_INICIAL = "A coordenação pediu uma foto.\nToque em TIRAR FOTO."
+        private const val TEXTO_INICIAL = "A coordenação pediu uma foto.\nToque em Tirar foto."
     }
 
     private var comandoId: String? = null
@@ -141,30 +141,40 @@ class FotoActivity : AppCompatActivity() {
         }
         titulo = TextView(this).apply {
             text = TEXTO_INICIAL
-            textSize = 22f
+            textSize = 20f
             setTextColor(Color.WHITE)
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.argb(170, 0, 0, 0))
-            setPadding(dp(16), dp(20), dp(16), dp(20))
+            background = fundo(Color.argb(175, 15, 23, 42), 999)
+            setPadding(dp(22), dp(14), dp(22), dp(14))
         }
         val barra = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.argb(170, 0, 0, 0))
-            setPadding(dp(12), dp(16), dp(12), dp(16))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(Color.argb(220, 15, 23, 42), Color.argb(0, 15, 23, 42)),
+            )
+            setPadding(dp(16), dp(40), dp(16), dp(24))
         }
 
-        btnFechar = botao("Fechar") { recusarEFechar("Fechou a tela sem tirar a foto") }
-        btnTrocar = botao("Trocar câmera") { trocarCamera() }
-        btnTirar = botao("TIRAR FOTO") { tirar() }.apply { textSize = 24f }
-        btnRefazer = botao("Tirar outra") { refazer() }.apply { visibility = View.GONE }
-        btnEnviar = botao("ENVIAR") { enviar() }.apply { textSize = 24f; visibility = View.GONE }
-        val margem = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { setMargins(dp(8), 0, dp(8), 0) }
-        listOf(btnFechar, btnTrocar, btnTirar, btnRefazer, btnEnviar).forEach { barra.addView(it, margem) }
+        btnFechar = botao("Fechar", Estilo.VIDRO) { recusarEFechar("Fechou a tela sem tirar a foto") }
+        btnTrocar = botao("Trocar câmera", Estilo.VIDRO) { trocarCamera() }
+        btnTirar = botao("Tirar foto") { tirar() }.apply { textSize = 20f; minHeight = dp(60) }
+        btnRefazer = botao("Tirar outra", Estilo.VIDRO) { refazer() }.apply { visibility = View.GONE }
+        btnEnviar = botao("Enviar foto", Estilo.SUCESSO) { enviar() }.apply { textSize = 20f; minHeight = dp(60); visibility = View.GONE }
+        fun peso(p: Float) = LinearLayout.LayoutParams(0, WRAP_CONTENT, p).apply { setMargins(dp(6), 0, dp(6), 0) }
+        barra.addView(btnFechar, peso(1f))
+        barra.addView(btnTrocar, peso(1.2f))
+        barra.addView(btnRefazer, peso(1.2f))
+        barra.addView(btnTirar, peso(1.6f))
+        barra.addView(btnEnviar, peso(1.6f))
 
         raiz.addView(visor, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         raiz.addView(imagem, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        raiz.addView(titulo, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
+        raiz.addView(titulo, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            setMargins(dp(16), dp(24), dp(16), 0)
+        })
         raiz.addView(barra, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
         setContentView(raiz)
     }
@@ -247,7 +257,7 @@ class FotoActivity : AppCompatActivity() {
     private fun mostrarResultado(f: File) {
         imagem.setImageBitmap(miniatura(f))
         imagem.visibility = View.VISIBLE
-        titulo.text = "Ficou boa? Toque em ENVIAR."
+        titulo.text = "Ficou boa? Toque em Enviar foto."
         btnTirar.visibility = View.GONE
         btnTrocar.visibility = View.GONE
         btnRefazer.visibility = View.VISIBLE
@@ -305,7 +315,7 @@ class FotoActivity : AppCompatActivity() {
                     Toast.makeText(this, "Foto enviada. Obrigado!", Toast.LENGTH_LONG).show()
                     finish()
                 } else {
-                    titulo.text = "Não foi possível enviar: $erro\nVerifique a internet e toque em ENVIAR de novo."
+                    titulo.text = "Não foi possível enviar: $erro\nVerifique a internet e toque em Enviar foto de novo."
                     btnEnviar.isEnabled = true
                     btnRefazer.isEnabled = true
                     btnFechar.isEnabled = true

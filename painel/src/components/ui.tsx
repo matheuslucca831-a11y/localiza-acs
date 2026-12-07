@@ -46,8 +46,8 @@ export function Campo({ rotulo, children, className = '', dica }: { rotulo: stri
   );
 }
 
-type Tom = 'sucesso' | 'atencao' | 'perigo' | 'info' | 'neutro' | 'cheio';
-const TONS: Record<Tom, { caixa: string; ponto: string }> = {
+export type Tom = 'sucesso' | 'atencao' | 'perigo' | 'info' | 'neutro' | 'cheio';
+export const TONS: Record<Tom, { caixa: string; ponto: string }> = {
   sucesso: { caixa: 'bg-forest-light text-forest border-forest/20', ponto: 'bg-forest' },
   atencao: { caixa: 'bg-warning-light text-warning border-warning/20', ponto: 'bg-warning' },
   perigo: { caixa: 'bg-danger-light text-danger border-danger/20', ponto: 'bg-danger' },

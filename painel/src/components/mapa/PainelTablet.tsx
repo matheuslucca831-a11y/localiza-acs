@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft, Bell, BellOff, Camera, ExternalLink, History, Loader2, MapPinned, Route, ShieldCheck, TriangleAlert,
+  ArrowLeft, Battery, BatteryCharging, Bell, BellOff, Camera, Clock, ExternalLink, History, Images, Info, Loader2, MapPin,
+  MapPinOff, MapPinned, Power, Route, ShieldAlert, ShieldCheck, Wifi, WifiOff, type LucideIcon,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { dataHoraBR, horaBR, mensagemErro, tempoRelativo } from '@/lib/formato';
@@ -13,7 +14,7 @@ import {
 } from '@/lib/tablets';
 import Janela from '@/components/Janela';
 import { mostrarRecado } from '@/components/Recado';
-import { Aviso, Botao, Selo } from '@/components/ui';
+import { Aviso, Botao, Selo, TONS, type Tom } from '@/components/ui';
 
 type FotoComUrl = Foto & { url?: string };
 
@@ -37,6 +38,7 @@ export default function PainelTablet({ tablet, unidade, padrao, agora, onVoltar,
   const [enviando, setEnviando] = useState<TipoComando | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ampliada, setAmpliada] = useState<FotoComUrl | null>(null);
+  const [aba, setAba] = useState<'historico' | 'fotos' | 'dados'>('historico');
 
   // comandos, fotos e ocorrências do tablet, em tempo real
   useEffect(() => {
@@ -49,7 +51,7 @@ export default function PainelTablet({ tablet, unidade, padrao, agora, onVoltar,
     }
     async function carregarEventos() {
       const { data } = await supabase.from('eventos_tablet').select('id, tablet_id, tipo, detalhe, quando')
-        .eq('tablet_id', id).gte('quando', inicioDeHoje()).order('quando', { ascending: false }).limit(30);
+        .eq('tablet_id', id).gte('quando', new Date(Date.now() - 7 * 86_400_000).toISOString()).order('quando', { ascending: false }).limit(60);
       if (vivo) setEventos((data as Evento[]) ?? []);
     }
     async function carregarFotos() {
@@ -101,6 +103,9 @@ export default function PainelTablet({ tablet, unidade, padrao, agora, onVoltar,
   const distancia = unidade?.lat != null && unidade.lng != null && temPosicao
     ? distanciaMetros(unidade.lat, unidade.lng, tablet.ultima_lat!, tablet.ultima_lng!) : null;
 
+  const linha = useMemo(() => montarLinhaDoTempo(eventos, comandos, fotos), [eventos, comandos, fotos]);
+  const ocorrenciasHoje = eventos.filter((e) => new Date(e.quando) >= new Date(inicioDeHoje())).length;
+
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-linha bg-white/95 px-3 py-2 backdrop-blur">
@@ -109,7 +114,8 @@ export default function PainelTablet({ tablet, unidade, padrao, agora, onVoltar,
         </button>
       </div>
 
-      <div className="space-y-5 p-4 sm:p-5">
+      <div className="space-y-4 p-4 sm:p-5">
+        {/* Quem é */}
         <div>
           <h2 className="text-xl font-bold tracking-tight text-ink-charcoal">{tablet.nome_acs}</h2>
           <p className="text-sm text-slate-gray">
@@ -130,48 +136,18 @@ export default function PainelTablet({ tablet, unidade, padrao, agora, onVoltar,
           </Aviso>
         )}
 
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
-          <dt className="text-slate-gray">Unidade</dt>
-          <dd>
-            {unidade ? (
-              <>
-                {unidade.nome}
-                {unidade.telefone && <span className="block text-xs text-slate-gray">{unidade.telefone}</span>}
-                {distancia != null && (
-                  <span className="block text-xs text-slate-gray">
-                    Está a <b className="text-ink-charcoal">{textoDistancia(distancia)}</b> da unidade
-                    {!unidade.posicao_conferida && ' (posição da unidade aproximada)'}
-                  </span>
-                )}
-              </>
-            ) : <span className="text-slate-gray">{tablet.unidade ? `${tablet.unidade} (sem vínculo com o cadastro)` : 'Não vinculada'}</span>}
-          </dd>
-          <dt className="text-slate-gray">Expediente</dt>
-          <dd>{descreverExpediente(expediente)} <span className="text-slate-gray">({temExpedienteProprio(tablet) ? 'próprio' : 'padrão'})</span></dd>
-          <dt className="text-slate-gray">Última posição</dt>
-          <dd>
-            {temPosicao ? (
-              <>
-                {horaBR(tablet.ultima_posicao_em, true)} <span className="text-slate-gray">({tempoRelativo(tablet.ultima_posicao_em, agora)})</span>
-                {tablet.ultima_precisao != null && <span className="text-slate-gray"> | ±{Math.round(tablet.ultima_precisao)} m</span>}
-              </>
-            ) : 'Nenhuma ainda'}
-          </dd>
-          <dt className="text-slate-gray">Último contato</dt>
-          <dd>{tempoRelativo(tablet.ultimo_contato, agora)}</dd>
-          <dt className="text-slate-gray">Bateria</dt>
-          <dd>{tablet.bateria != null ? `${tablet.bateria}%${tablet.carregando ? ' (carregando)' : ''}` : '—'}</dd>
-          <dt className="text-slate-gray">Localização</dt>
-          <dd>{tablet.gps_ativo == null ? '—' : tablet.gps_ativo ? 'Ligada' : <span className="font-semibold text-danger">Desligada</span>}</dd>
-          {!!tablet.pontos_na_fila && tablet.pontos_na_fila > 0 && (
-            <>
-              <dt className="text-slate-gray">Guardados</dt>
-              <dd>{tablet.pontos_na_fila} pontos aguardando envio</dd>
-            </>
-          )}
-          <dt className="text-slate-gray">Aparelho</dt>
-          <dd className="truncate">{tablet.modelo ?? '—'}{tablet.versao_app && <span className="text-slate-gray"> | app {tablet.versao_app}</span>}</dd>
-        </dl>
+        {/* Agora: três números principais */}
+        <div className="grid grid-cols-3 gap-2">
+          <Indicador icone={Clock} rotulo="Posição" valor={temPosicao ? tempoRelativo(tablet.ultima_posicao_em, agora) : '—'}
+            dica={temPosicao ? horaBR(tablet.ultima_posicao_em) : 'Nenhuma ainda'} />
+          <Indicador icone={tablet.carregando ? BatteryCharging : Battery} rotulo="Bateria"
+            valor={tablet.bateria != null ? `${tablet.bateria}%` : '—'} dica={tablet.carregando ? 'Carregando' : undefined}
+            alerta={tablet.bateria != null && tablet.bateria <= 15 && !tablet.carregando} />
+          <Indicador icone={tablet.gps_ativo === false ? MapPinOff : MapPin} rotulo="Localização"
+            valor={tablet.gps_ativo == null ? '—' : tablet.gps_ativo ? 'Ligada' : 'Desligada'}
+            dica={tablet.ultima_precisao != null ? `±${Math.round(tablet.ultima_precisao)} m` : undefined}
+            alerta={tablet.gps_ativo === false} />
+        </div>
 
         {/* Ações */}
         <div className="grid grid-cols-2 gap-2">
@@ -220,21 +196,63 @@ export default function PainelTablet({ tablet, unidade, padrao, agora, onVoltar,
         )}
         {erro && <Aviso>{erro}</Aviso>}
 
-        <Secao icone={TriangleAlert} titulo="Ocorrências de hoje">
-          {eventos.length === 0 ? <p className="text-sm text-slate-gray">Nenhuma ocorrência.</p> : (
-            <ul className="space-y-1.5">
-              {eventos.map((e) => (
-                <li key={e.id} className="flex items-center justify-between gap-2 text-sm">
-                  <Selo texto={EVENTOS[e.tipo]?.rotulo ?? e.tipo} tom={EVENTOS[e.tipo]?.tom ?? 'neutro'} />
-                  <span className="shrink-0 text-xs tabular-nums text-slate-gray">{horaBR(e.quando)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Secao>
+        {/* Abas */}
+        <div role="tablist" aria-label="Informações do tablet" className="grid grid-cols-3 gap-1 rounded-full border border-linha bg-faint-gray p-1">
+          {([['historico', 'Histórico', History, ocorrenciasHoje], ['fotos', 'Fotos', Images, fotos.length], ['dados', 'Dados', Info, 0]] as const).map(([v, r, Icone, n]) => (
+            <button key={v} role="tab" type="button" aria-selected={aba === v} onClick={() => setAba(v)}
+              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-all ${
+                aba === v ? 'bg-electric-cobalt text-white shadow-xs' : 'text-mid-graphite hover:bg-white hover:text-ink-charcoal'}`}>
+              <Icone className="size-4" aria-hidden /> {r}
+              {n > 0 && <span className={`rounded-full px-1.5 text-[10px] font-bold ${aba === v ? 'bg-white/25' : 'bg-lavender-mist text-electric-cobalt'}`}>{n}</span>}
+            </button>
+          ))}
+        </div>
 
-        <Secao icone={Camera} titulo="Fotos">
-          {fotos.length === 0 ? <p className="text-sm text-slate-gray">Nenhuma foto ainda.</p> : (
+        {aba === 'historico' && (
+          linha.length === 0 ? <p className="text-sm text-slate-gray">Nada registrado nos últimos 7 dias.</p> : (
+            <div className="space-y-4">
+              {linha.map((dia) => (
+                <section key={dia.chave}>
+                  <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-gray">{dia.rotulo}</h3>
+                  <ol className="relative space-y-3 before:absolute before:bottom-2 before:left-[15px] before:top-2 before:w-px before:bg-linha">
+                    {dia.itens.map((it) => {
+                      const Icone = it.icone;
+                      return (
+                        <li key={it.chave} className="relative flex gap-3">
+                          <span className={`relative z-[1] flex size-8 shrink-0 items-center justify-center rounded-full border ${TONS[it.tom].caixa}`}>
+                            <Icone className="size-4" aria-hidden />
+                          </span>
+                          <div className="min-w-0 flex-1 pt-0.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-sm font-semibold leading-snug text-ink-charcoal">{it.titulo}</p>
+                              <span className="shrink-0 text-xs tabular-nums text-slate-gray">{horaBR(it.quando)}</span>
+                            </div>
+                            {(it.selo || it.detalhe) && (
+                              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                {it.selo && <Selo texto={it.selo.texto} tom={it.selo.tom} />}
+                                {it.detalhe && <span className="text-xs text-slate-gray">{it.detalhe}</span>}
+                              </div>
+                            )}
+                            {it.foto?.url && (
+                              <button type="button" onClick={() => setAmpliada(it.foto!)}
+                                className="mt-2 block h-24 w-[72px] overflow-hidden rounded-lg border border-linha bg-faint-gray">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={it.foto.url} alt={`Foto de ${dataHoraBR(it.foto.criado_em)}`} className="size-full object-cover" />
+                              </button>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </section>
+              ))}
+            </div>
+          )
+        )}
+
+        {aba === 'fotos' && (
+          fotos.length === 0 ? <p className="text-sm text-slate-gray">Nenhuma foto ainda.</p> : (
             <div className="grid grid-cols-3 gap-2">
               {fotos.map((f) => (
                 <button key={f.id} type="button" onClick={() => setAmpliada(f)}
@@ -242,31 +260,58 @@ export default function PainelTablet({ tablet, unidade, padrao, agora, onVoltar,
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {f.url && <img src={f.url} alt={`Foto de ${dataHoraBR(f.criado_em)}`} className="size-full object-cover" />}
                   <span className="absolute inset-x-0 bottom-0 bg-ink-charcoal/60 py-0.5 text-center text-[10px] font-semibold text-white">
-                    {horaBR(f.tirada_em ?? f.criado_em)}
+                    {rotuloDia(f.tirada_em ?? f.criado_em)} {horaBR(f.tirada_em ?? f.criado_em)}
                   </span>
                 </button>
               ))}
             </div>
-          )}
-        </Secao>
+          )
+        )}
 
-        <Secao icone={History} titulo="Pedidos ao tablet">
-          {comandos.length === 0 ? <p className="text-sm text-slate-gray">Nenhum pedido enviado.</p> : (
-            <ul className="divide-y divide-linha">
-              {comandos.map((c) => (
-                <li key={c.id} className="py-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium text-ink-charcoal">{ROTULO_TIPO[c.tipo]}</span>
-                    <Selo texto={ROTULO_STATUS[c.status]} tom={TOM_STATUS[c.status]} />
-                  </div>
-                  <p className="text-xs text-slate-gray">{dataHoraBR(c.criado_em)}{c.detalhe ? ` | ${c.detalhe}` : ''}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Secao>
+        {aba === 'dados' && (
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
+            <dt className="text-slate-gray">Unidade</dt>
+            <dd>
+              {unidade ? (
+                <>
+                  {unidade.nome}
+                  {unidade.telefone && <span className="block text-xs text-slate-gray">{unidade.telefone}</span>}
+                  {distancia != null && (
+                    <span className="block text-xs text-slate-gray">
+                      Está a <b className="text-ink-charcoal">{textoDistancia(distancia)}</b> da unidade
+                      {!unidade.posicao_conferida && ' (posição da unidade aproximada)'}
+                    </span>
+                  )}
+                </>
+              ) : <span className="text-slate-gray">{tablet.unidade ? `${tablet.unidade} (sem vínculo com o cadastro)` : 'Não vinculada'}</span>}
+            </dd>
+            <dt className="text-slate-gray">Expediente</dt>
+            <dd>{descreverExpediente(expediente)} <span className="text-slate-gray">({temExpedienteProprio(tablet) ? 'próprio' : 'padrão'})</span></dd>
+            <dt className="text-slate-gray">Última posição</dt>
+            <dd>
+              {temPosicao ? (
+                <>
+                  {horaBR(tablet.ultima_posicao_em, true)}
+                  {tablet.ultima_precisao != null && <span className="text-slate-gray"> | margem de ±{Math.round(tablet.ultima_precisao)} m</span>}
+                </>
+              ) : 'Nenhuma ainda'}
+            </dd>
+            <dt className="text-slate-gray">Último contato</dt>
+            <dd>{tempoRelativo(tablet.ultimo_contato, agora)}</dd>
+            {!!tablet.pontos_na_fila && tablet.pontos_na_fila > 0 && (
+              <>
+                <dt className="text-slate-gray">Guardados</dt>
+                <dd>{tablet.pontos_na_fila} pontos aguardando envio</dd>
+              </>
+            )}
+            <dt className="text-slate-gray">Aparelho</dt>
+            <dd className="truncate">{tablet.modelo ?? '—'}</dd>
+            <dt className="text-slate-gray">Versão do app</dt>
+            <dd>{tablet.versao_app ?? '—'}</dd>
+          </dl>
+        )}
 
-        <p className="flex items-center gap-1.5 text-[11px] text-slate-gray">
+        <p className="flex items-center gap-1.5 border-t border-linha pt-3 text-[11px] text-slate-gray">
           <ShieldCheck className="size-3.5" aria-hidden /> Pedidos de foto, alarmes e consultas de trajeto ficam registrados na auditoria.
         </p>
       </div>
@@ -286,13 +331,82 @@ export default function PainelTablet({ tablet, unidade, padrao, agora, onVoltar,
   );
 }
 
-function Secao({ icone: Icone, titulo, children }: { icone: typeof Camera; titulo: string; children: React.ReactNode }) {
+// ---------------------------------------------------------------- partes
+
+function Indicador({ icone: Icone, rotulo, valor, dica, alerta }: {
+  icone: LucideIcon; rotulo: string; valor: string; dica?: string; alerta?: boolean;
+}) {
   return (
-    <section className="space-y-2.5 border-t border-linha pt-4">
-      <h3 className="flex items-center gap-2 text-sm font-bold text-ink-charcoal">
-        <Icone className="size-4 text-electric-cobalt" aria-hidden /> {titulo}
-      </h3>
-      {children}
-    </section>
+    <div className={`rounded-xl border px-3 py-2.5 ${alerta ? 'border-danger/25 bg-danger-light' : 'border-linha bg-faint-gray/60'}`}>
+      <p className={`flex items-center gap-1 text-[11px] font-semibold ${alerta ? 'text-danger' : 'text-slate-gray'}`}>
+        <Icone className="size-3.5" aria-hidden /> {rotulo}
+      </p>
+      <p className={`mt-0.5 truncate text-sm font-bold ${alerta ? 'text-danger' : 'text-ink-charcoal'}`}>{valor}</p>
+      {dica && <p className="truncate text-[11px] text-slate-gray">{dica}</p>}
+    </div>
   );
+}
+
+// ---------------------------------------------------------------- linha do tempo
+
+type ItemLinha = {
+  chave: string;
+  quando: string;
+  titulo: string;
+  icone: LucideIcon;
+  tom: Tom;
+  selo?: { texto: string; tom: Tom };
+  detalhe?: string | null;
+  foto?: FotoComUrl;
+};
+
+const ICONE_EVENTO: Record<string, LucideIcon> = {
+  gps_desligado: MapPinOff,
+  gps_ligado: MapPin,
+  sem_internet: WifiOff,
+  internet_voltou: Wifi,
+  permissao_removida: ShieldAlert,
+  app_iniciado: Power,
+};
+const ICONE_COMANDO: Record<TipoComando, LucideIcon> = { foto: Camera, alarme: Bell, parar_alarme: BellOff };
+
+const FUSO = 'America/Sao_Paulo';
+const diaDe = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: FUSO });
+
+function rotuloDia(iso: string) {
+  const hoje = diaDe(new Date().toISOString());
+  const ontem = diaDe(new Date(Date.now() - 86_400_000).toISOString());
+  const d = diaDe(iso);
+  if (d === hoje) return 'Hoje';
+  if (d === ontem) return 'Ontem';
+  return new Date(iso).toLocaleDateString('pt-BR', { timeZone: FUSO, weekday: 'short', day: '2-digit', month: '2-digit' });
+}
+
+/** Junta ocorrências, pedidos e fotos numa lista só, do mais novo para o mais antigo, separada por dia. */
+function montarLinhaDoTempo(eventos: Evento[], comandos: Comando[], fotos: FotoComUrl[]) {
+  const fotoDoPedido = new Map(fotos.filter((f) => f.comando_id).map((f) => [f.comando_id!, f]));
+  const itens: ItemLinha[] = [
+    ...eventos.map((e): ItemLinha => ({
+      chave: `e${e.id}`, quando: e.quando, titulo: EVENTOS[e.tipo]?.rotulo ?? e.tipo,
+      icone: ICONE_EVENTO[e.tipo] ?? Info, tom: EVENTOS[e.tipo]?.tom ?? 'neutro', detalhe: e.detalhe,
+    })),
+    ...comandos.map((c): ItemLinha => ({
+      chave: `c${c.id}`, quando: c.criado_em, titulo: ROTULO_TIPO[c.tipo], icone: ICONE_COMANDO[c.tipo],
+      tom: TOM_STATUS[c.status], selo: { texto: ROTULO_STATUS[c.status], tom: TOM_STATUS[c.status] }, detalhe: c.detalhe,
+      foto: fotoDoPedido.get(c.id),
+    })),
+    // fotos que não vieram de um pedido listado acima
+    ...fotos.filter((f) => !f.comando_id || !comandos.some((c) => c.id === f.comando_id)).map((f): ItemLinha => ({
+      chave: `f${f.id}`, quando: f.tirada_em ?? f.criado_em, titulo: 'Foto recebida', icone: Images, tom: 'sucesso', foto: f,
+    })),
+  ].sort((a, b) => b.quando.localeCompare(a.quando));
+
+  const dias: { chave: string; rotulo: string; itens: ItemLinha[] }[] = [];
+  for (const it of itens) {
+    const chave = diaDe(it.quando);
+    let dia = dias.find((d) => d.chave === chave);
+    if (!dia) dias.push(dia = { chave, rotulo: rotuloDia(it.quando), itens: [] });
+    dia.itens.push(it);
+  }
+  return dias;
 }

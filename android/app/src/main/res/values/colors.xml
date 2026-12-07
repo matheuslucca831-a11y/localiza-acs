@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mesmas cores do painel (padrão SIGER) -->
+<resources>
+    <color name="azul">#004AAD</color>
+    <color name="azul_escuro">#003B8A</color>
+    <color name="fundo">#F8FAFC</color>
+</resources>
