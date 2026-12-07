@@ -152,6 +152,23 @@ Para atualizar um projeto que já roda:
 - Cadastro do tablet, fotos e status de pedido continuam na Edge Function `tablet-api` (são poucas chamadas).
 - Se a função ainda não existir no servidor, o app usa a Edge Function como antes e tenta de novo depois de 30 min.
 
+## Guarda dos dados e resumo mensal
+
+| Dado | Prazo | Como é apagado |
+|---|---|---|
+| Posições (trajeto) | 90 dias | `limpar_dados_antigos()` todo dia às 00:15 (pg_cron) |
+| Fotos | 90 dias | Edge Function `tablet-api`, a cada foto recebida (até 50 vencidas por vez, arquivo + linha) |
+| Ocorrências e pedidos | 1 ano | `limpar_dados_antigos()` |
+| Resumo mensal | sem prazo | — (só totais, sem trajeto) |
+| Auditoria | sem prazo | não pode ser apagada |
+
+- Antes de apagar as posições, a limpeza gera o **resumo mensal** de cada mês encerrado (tabela `resumo_mensal`):
+  dias com registro, horas com localização, horas fora da unidade (> 200 m), km percorridos, horas sem internet e
+  vezes com GPS desligado.
+- No painel: **Resumo mensal** (administrador e coordenador). O mês em andamento é calculado na hora. Cada consulta vai para a auditoria.
+- Se o `pg_cron` não estiver ativo, ative em *Integrations → Cron* no Supabase e rode de novo o último bloco da migration
+  `20261207010000_guarda_e_resumo_mensal.sql`. Para rodar a limpeza na mão: `select public.limpar_dados_antigos();`
+
 ## Limitações do protótipo / próximos passos
 
 - **Bateria:** GPS em alta precisão a cada 30 s gasta bastante. Teste um dia inteiro num tablet.
@@ -162,6 +179,5 @@ Para atualizar um projeto que já roda:
   (tablet resetado, via `adb`) ou use um MDM.
 - O token do tablet fica nas preferências do app. Para produção, use `EncryptedSharedPreferences`.
 - Precisa do Google Play Services, que os tablets Samsung e a maioria dos outros já têm.
-- Retenção de 90 dias para as posições: a função está pronta na migration. Ative o `pg_cron` para rodar todo dia.
 - **LGPD:** antes de colocar em produção, aprove uma norma interna da FSPSS sobre o uso, e os ACS precisam ser informados.
   A notificação fixa no tablet mostra quando a localização está ativa.

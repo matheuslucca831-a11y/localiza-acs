@@ -394,7 +394,27 @@ async function receberFoto(req: Request) {
       .in("status", ["pendente", "entregue"]);
   }
 
+  // aproveita para apagar fotos vencidas (não atrapalha o envio se der erro)
+  await apagarFotosVencidas().catch((e) => console.error("limpeza de fotos", e));
+
   return json({ ok: true, caminho });
+}
+
+// ---------------------------------------------------------------------
+// Guarda das fotos: 90 dias. Apaga pelo Storage (arquivo) e depois a linha da tabela.
+// Roda a cada foto recebida, até 50 fotos vencidas por vez.
+// ---------------------------------------------------------------------
+const DIAS_GUARDA_FOTOS = 90;
+
+async function apagarFotosVencidas() {
+  const limite = new Date(Date.now() - DIAS_GUARDA_FOTOS * 86_400_000).toISOString();
+  const { data, error } = await sb.from("fotos").select("id, caminho").lt("criado_em", limite).order("criado_em").limit(50);
+  if (error) throw error;
+  if (!data?.length) return;
+  const { error: erroStorage } = await sb.storage.from("fotos").remove(data.map((f) => f.caminho));
+  if (erroStorage) throw erroStorage;
+  const { error: erroTabela } = await sb.from("fotos").delete().in("id", data.map((f) => f.id));
+  if (erroTabela) throw erroTabela;
 }
 
 // ---------------------------------------------------------------------
