@@ -43,7 +43,10 @@ Visual, login e segurança no mesmo padrão do SIGER RH:
 - A sessão sai sozinha depois de um tempo sem uso (padrão 60 min, muda em Administração → Segurança).
 - **Auditoria** que ninguém apaga: entradas, consultas de trajeto, pedidos de foto, alarmes, cadastros e mudanças de expediente.
 - O histórico de posições só é lido pela função `trajeto()`, que registra quem consultou o trajeto de quem (LGPD).
-- CSP com hash por página e cabeçalhos de segurança (`vercel.json`), prontos para quando for publicar.
+- CSP com hash por página e cabeçalhos de segurança (`vercel.json`).
+- **Publicado na Vercel:** https://localiza-acs.vercel.app (projeto `localiza-acs`, pasta `painel`).
+  Cada push na `main` que mexe em `painel/` publica sozinho. As variáveis `NEXT_PUBLIC_SUPABASE_URL` e
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` estão no projeto da Vercel.
 
 Para atualizar um projeto que já roda:
 1. No **SQL Editor**, rode, nesta ordem:
